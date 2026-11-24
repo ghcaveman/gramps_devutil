@@ -28,8 +28,10 @@ optionclass = "MyAddonOptions"
 authors = ["Kevin White"]
 authors_email = ["gocaveman@gmail.com"]
 help_url = "https://gramps-project.org/wiki/index.php/Addon:MyAddon_Tool"
-# The register() call is wrapped in this inclusive Gramps version range.
-gramps_versions = ["5.2.0", "6.2.0"]
+# Gramps versions the register() call is wrapped in: [first, last series].
+# The high end is a release series, so "6.2" (or "6.2.0") allows every 6.2.x
+# and generates: if (5, 2, 0) <= VERSION_TUPLE < (6, 3):
+gramps_versions = ["5.2.0", "6.2"]
 # status = "BETA"
 # category = "TOOL_UTILS"
 # Any other register() argument, passed through as written:

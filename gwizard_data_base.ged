@@ -10,7 +10,7 @@
 1 CHAR UTF-8
 1 LANG English
 1 NOTE GWizard file-merge test tree (the "base" tree to import first).
-2 CONT Set the media base path to C:\gramps_dev\gramps_gwizard_mediafix_plugin\images\FamilyTree
+2 CONT Set the media base path to C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images\FamilyTree
 2 CONT See gwizard_testdata_README.txt for what each record tests.
 0 @SUBM@ SUBM
 1 NAME GWizard Tester
@@ -348,11 +348,11 @@
 2 FORM jpg
 2 TITL Duncan MacDonald, school photo, 1925
 0 @M4@ OBJE
-1 FILE C:\gramps_dev\gramps_gwizard_mediafix_plugin\images\FamilyTree\I00006_von_Holt_Clara-Portrait_of_Clara_von_Holt-1880.jpg
+1 FILE C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images\FamilyTree\I00006_von_Holt_Clara-Portrait_of_Clara_von_Holt-1880.jpg
 2 FORM jpg
 2 TITL Portrait of Clara von Holt, 1880
 0 @M5@ OBJE
-1 FILE C:\gramps_dev\gramps_gwizard_mediafix_plugin\images\Downloads\scan0042.jpg
+1 FILE C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images\Downloads\scan0042.jpg
 2 FORM jpg
 2 TITL Naturalization of Friedrich von Steuben, 1878
 0 @M6@ OBJE

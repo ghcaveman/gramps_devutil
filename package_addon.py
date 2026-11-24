@@ -41,7 +41,9 @@ What a build does:
 * Bundles unit tests into ``<package>/tests/`` (test helpers next to them,
   imported package-relative) with a ``tests/__init__.py`` that makes the
   flat modules importable, plus an optional test-data tree.
-* Generates ``<package>/<package>.gpr.py`` from ``[registration]``.
+* Generates ``<package>/<package>.gpr.py`` from ``[registration]``, plus one
+  more ``register()`` call per ``[[extra_registrations]]`` table (a second
+  tool, or a GENERAL plugin such as a GWizard record source).
 * Generates ``<package>/po/template.pot`` with xgettext over the flattened
   files, the way addons-source ``make.py init`` does, so references read
   ``<package>/<file>.py:<line>``.
@@ -122,6 +124,9 @@ DEFAULT_KEYWORDS = ("_", "N_", "_T_", "sgettext", "ngettext:1,2", "pgettext:1c,2
 # Registration fields whose values are Gramps constants (written unquoted
 # and imported from gramps.gen.plug._pluginreg).
 CONSTANT_FIELDS = ("type", "status", "audience", "category")
+# Plugin types whose category is free text, so it is quoted (a GENERAL
+# plugin's category, such as "GWizardRecordSource").
+STRING_CATEGORY_TYPES = ("GENERAL",)
 CONSTANT_LIST_FIELDS = ("tool_modes",)
 # Registration fields wrapped in _() for translation.
 TRANSLATED_FIELDS = ("name", "description")
@@ -142,11 +147,16 @@ FIELD_ORDER = (
     "toolclass",
     "optionclass",
     "tool_modes",
+    "load_on_reg",
     "depends_on",
     "help_url",
 )
 # Config-only keys of [registration] that are not register() arguments.
 NON_FIELD_KEYS = ("type", "gramps_versions", "extra")
+
+# [registration] gramps_versions default: from 5.2.0 through every 6.2.x.
+DEFAULT_GRAMPS_VERSIONS = ["5.2.0", "6.2"]
+_WARNED_VERSIONS: set[str] = set()
 
 TESTS_INIT_TEMPLATE = '''\
 """Make the flat {package} addon modules importable when running the tests.
@@ -275,6 +285,8 @@ class Plan:
     package: str
     zip_name: str
     registration: dict[str, Any]
+    # More register() calls for the same gpr file ([[extra_registrations]]).
+    extra_registrations: list[dict[str, Any]] = field(default_factory=list)
     modules: dict[str, str] = field(default_factory=dict)  # member -> rel
     tests: dict[str, str] = field(default_factory=dict)
     helpers: dict[str, str] = field(default_factory=dict)
@@ -314,14 +326,21 @@ CLASS_FIELDS = ("toolclass", "optionclass", "reportclass", "gramplet")
 
 def check_registration_names(plan: Plan) -> None:
     """
-    Check that toolclass/optionclass/... exist in the fname module.
+    Check that toolclass/optionclass/... exist in the fname module, for
+    ``[registration]`` and every ``[[extra_registrations]]`` table.
 
     Gramps only looks them up when the tool is run, so a wrong name shows up
     as an AttributeError in Gramps instead of at build time.
 
     :raises ValueError: If a named class or function is not defined there.
     """
-    fname = plan.registration["fname"]
+    for registration in [plan.registration] + plan.extra_registrations:
+        _check_names(plan, registration)
+
+
+def _check_names(plan: Plan, registration: dict[str, Any]) -> None:
+    """Check one registration's class names (see check_registration_names)."""
+    fname = registration["fname"]
     source = (plan.repo_root / plan.modules[fname]).read_text(encoding="utf-8")
     try:
         tree = ast.parse(source, filename=fname)
@@ -337,7 +356,7 @@ def check_registration_names(plan: Plan) -> None:
             defined.update(t.id for t in node.targets if isinstance(t, ast.Name))
     classes = sorted(n.name for n in tree.body if isinstance(n, ast.ClassDef))
     for key in CLASS_FIELDS:
-        name = plan.registration.get(key)
+        name = registration.get(key)
         if name and name not in defined:
             raise ValueError(
                 f"{plan.config_path.name}: registration {key} '{name}' is not "
@@ -367,6 +386,10 @@ def load_plan(config_path: Path) -> Plan:
     for key in ("id", "name", "fname"):
         if key not in registration:
             raise ValueError(f"{config_path.name}: [registration] needs '{key}'")
+    gramps_version_bounds(
+        registration.get("gramps_versions", DEFAULT_GRAMPS_VERSIONS),
+        config_path.name,
+    )
 
     files = cfg.get("files", {})
     exclude = list(files.get("exclude", []))
@@ -402,6 +425,24 @@ def load_plan(config_path: Path) -> Plan:
             f"{config_path.name}: registration fname '{registration['fname']}' "
             "is not among the bundled modules"
         )
+    ids = {registration["id"]}
+    for number, extra in enumerate(cfg.get("extra_registrations", []), start=1):
+        extra = dict(extra)
+        where = f"{config_path.name}: [[extra_registrations]] #{number}"
+        for key in ("id", "name", "fname"):
+            if key not in extra:
+                raise ValueError(f"{where} needs '{key}'")
+        if extra["id"] in ids:
+            raise ValueError(f"{where}: id '{extra['id']}' is used twice")
+        ids.add(extra["id"])
+        if extra["fname"] not in plan.modules:
+            raise ValueError(
+                f"{where}: fname '{extra['fname']}' is not among the bundled modules"
+            )
+        gramps_version_bounds(
+            extra.get("gramps_versions", DEFAULT_GRAMPS_VERSIONS), where
+        )
+        plan.extra_registrations.append(extra)
     check_registration_names(plan)
 
     data_cfg = files.get("test_data")
@@ -550,39 +591,47 @@ class Rewriter:
 # Generated files
 #
 # -------------------------------------------------------------------------
-def build_gpr(plan: Plan, version: str) -> bytes:
+def _register_args(
+    plan: Plan, registration: dict[str, Any], version: str
+) -> tuple[list[str], set[str], tuple[int, ...], tuple[int, ...]]:
     """
-    Render ``<package>.gpr.py`` from ``[registration]``.
-
-    The file does not define ``_``: Gramps runs a ``.gpr.py`` with a ``_``
-    that already uses the addon's ``locale/`` folder, and redefining it (as
-    ``glocale.translation.gettext``) would leave the name and description
-    untranslated.
+    Return the argument lines of one ``register()`` call, the Gramps
+    constants it uses, and its (first allowed, first excluded) Gramps
+    versions.
     """
-    reg = dict(plan.registration)
+    reg = dict(registration)
     extra = dict(reg.get("extra", {}))
     reg.setdefault("type", "TOOL")
     reg.setdefault("status", "EXPERIMENTAL")
-    reg.setdefault("audience", "EXPERT")
     if reg["type"] == "TOOL":
+        reg.setdefault("audience", "EXPERT")
         reg.setdefault("category", "TOOL_DBPROC")
         reg.setdefault("tool_modes", ["TOOL_MODE_GUI"])
     reg["version"] = version
-    if plan.dependencies:
+    # Gramps only orders load_on_reg plugins among themselves: a GENERAL
+    # plugin that depends_on a tool would never load at start-up. Such a
+    # plugin finds its dependency's directory itself.
+    if plan.dependencies and reg["type"] != "GENERAL":
         deps = list(reg.get("depends_on", []))
         deps += [d.id for d in plan.dependencies if d.id not in deps]
         reg["depends_on"] = deps
-    low, high = reg.get("gramps_versions", ["5.2.0", "6.2.0"])
+    low, stop = gramps_version_bounds(
+        reg.get("gramps_versions", DEFAULT_GRAMPS_VERSIONS), plan.config_path.name
+    )
+    string_category = reg["type"] in STRING_CATEGORY_TYPES
+
+    def is_constant(key: str) -> bool:
+        return key in CONSTANT_FIELDS and not (key == "category" and string_category)
 
     constants = {reg["type"]}
     for key in CONSTANT_FIELDS:
-        if key in reg:
+        if key in reg and is_constant(key):
             constants.add(reg[key])
     for key in CONSTANT_LIST_FIELDS:
         constants.update(reg.get(key, []))
 
     def value(key: str, val: Any) -> str:
-        if key in CONSTANT_FIELDS:
+        if is_constant(key):
             return str(val)
         if key in CONSTANT_LIST_FIELDS:
             return "[" + ", ".join(val) + "]"
@@ -604,9 +653,34 @@ def build_gpr(plan: Plan, version: str) -> bytes:
             args.append(f"        {key}={value(key, reg[key])},")
     for key, val in extra.items():
         args.append(f"        {key}={py_literal(val)},")
+    return args, constants, low, stop
 
-    def tup(text: str) -> str:
-        return "(" + ", ".join(str(int(p)) for p in text.split(".")) + ")"
+
+def build_gpr(plan: Plan, version: str) -> bytes:
+    """
+    Render ``<package>.gpr.py`` from ``[registration]`` and any
+    ``[[extra_registrations]]``.
+
+    The file does not define ``_``: Gramps runs a ``.gpr.py`` with a ``_``
+    that already uses the addon's ``locale/`` folder, and redefining it (as
+    ``glocale.translation.gettext``) would leave the name and description
+    untranslated.
+    """
+
+    def tup(parts: tuple[int, ...]) -> str:
+        return (
+            "("
+            + ", ".join(str(p) for p in parts)
+            + ("," if len(parts) == 1 else "")
+            + ")"
+        )
+
+    calls = []
+    constants: set[str] = set()
+    for registration in [plan.registration] + plan.extra_registrations:
+        args, used, low, stop = _register_args(plan, registration, version)
+        constants |= used
+        calls.append((args, low, stop))
 
     lines = [
         f"# Gramps registration file for {plan.registration['name']}.",
@@ -620,14 +694,54 @@ def build_gpr(plan: Plan, version: str) -> bytes:
         "",
         "# _ is provided by Gramps when it loads this file, already set up for",
         "# this addon's translations (its locale/ folder); do not redefine it.",
-        "",
-        f"if {tup(low)} <= VERSION_TUPLE <= {tup(high)}:",
-        "    register(",
-        *args,
-        "    )",
-        "",
     ]
+    for args, low, stop in calls:
+        lines += [
+            "",
+            f"if {tup(low)} <= VERSION_TUPLE < {tup(stop)}:",
+            "    register(",
+            *args,
+            "    )",
+        ]
+    lines.append("")
     return "\n".join(lines).encode("utf-8")
+
+
+def gramps_version_bounds(
+    versions: Any, source: str = "config"
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Turn ``gramps_versions`` into (first allowed, first excluded) tuples.
+
+    The low end is the first Gramps release allowed. The high end names the
+    last release series allowed: "6.2" and "6.2.0" both allow every 6.2.x
+    (6.2.1, 6.2.5, ...), so the test is ``VERSION_TUPLE < (6, 3)``. A bare
+    "6" allows every 6.x. A patch number on the high end is ignored, with a
+    warning, as an exact upper limit would shut out later bug-fix releases.
+    """
+    where = f"{source}: [registration] gramps_versions"
+    if not isinstance(versions, (list, tuple)) or len(versions) != 2:
+        raise ValueError(f'{where} must be a pair such as ["5.2.0", "6.2"]')
+    parsed = []
+    for text in versions:
+        parts = str(text).split(".")
+        if not 1 <= len(parts) <= 3 or not all(p.isdigit() for p in parts):
+            raise ValueError(f"{where}: {text!r} is not a version like 6.2 or 6.2.0")
+        parsed.append(tuple(int(p) for p in parts))
+    low, high = parsed
+    if len(high) == 3 and high[2] != 0 and where not in _WARNED_VERSIONS:
+        _WARNED_VERSIONS.add(where)
+        LOG.warning(
+            "%s: the high end %s is a release series; the patch number is"
+            " ignored, so every %d.%d.x is allowed.",
+            where,
+            versions[1],
+            high[0],
+            high[1],
+        )
+    stop = (high[0] + 1,) if len(high) == 1 else (high[0], high[1] + 1)
+    if not low < stop:
+        raise ValueError(f"{where}: {versions[0]} is above {versions[1]}")
+    return low, stop
 
 
 def py_literal(value: Any) -> str:

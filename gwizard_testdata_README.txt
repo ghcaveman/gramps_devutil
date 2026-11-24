@@ -5,14 +5,14 @@ Files
 -----
 The master copies live in gramps_devutil. Copy them into the root of each
 feature repo that uses them (for example gramps_gwizard_filemerge_plugin or
-gramps_gwizard_mediafix_plugin), keeping the images\ folder layout.
+gramps_gwizard_mediafix_plugin), keeping the test_images\ folder layout.
 
 C:\gramps_dev\gramps_devutil\
     gwizard_data_base.ged             the tree you import first
     gwizard_mergefrom.ged             the file you merge into it with GWizard File Merge
     make_gwizard_testdata_images.py   regenerates the images (needs Pillow)
     gwizard_testdata_README.txt       this file
-C:\gramps_dev\gramps_devutil\images\
+C:\gramps_dev\gramps_devutil\test_images\
     FamilyTree\   the media base path. Holds the files the GEDCOMs reference
                   by relative path, plus one file no record uses and one
                   deliberately corrupt file.
@@ -23,20 +23,20 @@ How to load them
 1. Create a new, empty family tree and open it.
 2. BEFORE importing, set the media base path to the FamilyTree folder in the
    feature repo you are testing, for example
-       C:\gramps_dev\gramps_gwizard_mediafix_plugin\images\FamilyTree
+       C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images\FamilyTree
    Don't point it at the gramps_devutil copy: Media Fix renames and moves
    these files, and the gramps_devutil copies are the tracked originals.
    (Edit > Preferences > General > "Base path for relative media paths").
    Gramps' GEDCOM import looks for each media file there. If the base path is
    not set first, every media record gets a "Could not import ..." note.
-   Keep the images in C:\gramps_dev\gramps_gwizard_mediafix_plugin\images,
+   Keep the images in C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images,
    not elsewhere (for example inside the Gramps source tree): the absolute
    paths in the GEDCOMs (Clara von Holt's portrait, Downloads\scan0042.jpg,
    and "Downloads\Ohio death cert Johann Schmid.jpg" in merge_from) point
    there. When Gramps can't find an absolute path on import, it drops the
    drive letter, so the record ends up missing with a path such as
-   \gramps_dev\gramps_gwizard_mediafix_plugin\images\Downloads\scan0042.jpg.
-   Media Fix moves files out of images\ when it consolidates, so run
+   \gramps_dev\gramps_gwizard_mediafix_plugin\test_images\Downloads\scan0042.jpg.
+   Media Fix moves files out of test_images\ when it consolidates, so run
    make_gwizard_testdata_images.py (it writes to that folder by default)
    before each test run to put them back.
 3. Import gwizard_data_base.ged.

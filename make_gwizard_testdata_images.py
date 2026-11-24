@@ -26,7 +26,7 @@ Usage::
 
     python make_gwizard_testdata_images.py [IMAGES_DIR]
 
-IMAGES_DIR defaults to C:\\gramps_dev\\gramps_gwizard_mediafix_plugin\\images.
+IMAGES_DIR defaults to C:\\gramps_dev\\gramps_gwizard_mediafix_plugin\\test_images.
 Two folders are written inside it:
 
 * ``FamilyTree``: the media base path to set in Gramps. Holds the files the
@@ -59,7 +59,7 @@ import sys
 # -------------------------------------------------------------------------
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-DEFAULT_DIR = r"C:\gramps_dev\gramps_gwizard_mediafix_plugin\images"
+DEFAULT_DIR = r"C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images"
 
 PAPER = (238, 228, 203)
 INK = (52, 40, 30)

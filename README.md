@@ -27,7 +27,7 @@ Copy layout in a feature repo:
 | `banner_template.txt`     | repo root                   |
 | `environment_create.py`   | repo root (or run from here with `--target`) |
 | `featuredocs/`            | `featuredocs/`              |
-| `images/`                 | `images/` (gwizard repos)   |
+| `test_images/`            | `test_images/` (gwizard repos) |
 | `gwizard_*.ged`, test-data README and image script | repo root (gwizard repos) |
 
 ## Contents
@@ -47,7 +47,7 @@ gramps_devutil/
 ├── gwizard_mergefrom.ged            gwizard test tree (merged into the base)
 ├── gwizard_testdata_README.txt      how to load and use the gwizard test data
 ├── make_gwizard_testdata_images.py  regenerates the test images (Pillow)
-├── images/                          gwizard test media
+├── test_images/                     gwizard test media
 │   ├── .gitignore
 │   ├── FamilyTree/                  media base path for the test trees
 │   └── Downloads/                   media outside the base path
@@ -70,14 +70,89 @@ gramps_devutil/
 
 ## Requirements
 
-- Windows with **MSYS2** (MINGW64 shell) for the bash scripts and the Gramps
-  build. `environment_create.py` looks in `C:\Program Files\Msys64` first,
-  then `C:\msys64`.
+- Windows with **MSYS2**, UCRT64 environment, for the bash scripts and the
+  Gramps build. See [Setting up MSYS2](#setting-up-msys2) below.
+  `environment_create.py` looks in `C:\Program Files\Msys64` first, then
+  `C:\msys64`.
 - **Python 3.11 or later** for `package_addon.py` (it uses `tomllib`).
 - **git**, and a feature repo whose `origin` has the parent branch fetched.
 - **xgettext** (GNU gettext) on `PATH` to build `po/template.pot`, or pass
   `--skip-pot`.
 - **Pillow** (`pip install pillow`) only to regenerate the test images.
+
+### Setting up MSYS2
+
+Gramps on Windows runs on MSYS2's Python and GTK, not on a python.org
+install. MSYS2 has several environments; use **UCRT64**. MSYS2 recommends
+it, it is what the Gramps Windows installer is built with, and MSYS2 is
+phasing out MINGW64. It no longer adds packages to MINGW64, and it has
+stopped building some existing ones there, including `osm-gps-map` (the
+Geography view) and `gexiv2`.
+
+1. Install MSYS2 from <https://www.msys2.org/>. The default folder is
+   `C:\msys64`; `environment_create.py` also checks
+   `C:\Program Files\Msys64`.
+2. Open the **MSYS2 UCRT64** shell and update until nothing is left. If it
+   asks you to close the window, close it, reopen the UCRT64 shell and run
+   it again:
+
+   ```bash
+   pacman -Syu
+   ```
+
+3. Install Gramps' prerequisites:
+
+   ```bash
+   pacman -S --needed git \
+       mingw-w64-ucrt-x86_64-python \
+       mingw-w64-ucrt-x86_64-python-pip \
+       mingw-w64-ucrt-x86_64-python-setuptools \
+       mingw-w64-ucrt-x86_64-python-wheel \
+       mingw-w64-ucrt-x86_64-adwaita-icon-theme \
+       mingw-w64-ucrt-x86_64-rust \
+       mingw-w64-ucrt-x86_64-python-gobject \
+       mingw-w64-ucrt-x86_64-gtk3 \
+       mingw-w64-ucrt-x86_64-python-cairo \
+       mingw-w64-ucrt-x86_64-librsvg \
+       mingw-w64-ucrt-x86_64-python-build \
+       mingw-w64-ucrt-x86_64-python-hatchling \
+       mingw-w64-ucrt-x86_64-gettext-tools \
+       mingw-w64-ucrt-x86_64-osm-gps-map \
+       mingw-w64-ucrt-x86_64-python-icu \
+       mingw-w64-ucrt-x86_64-python-imagesize \
+       mingw-w64-ucrt-x86_64-graphviz \
+       mingw-w64-ucrt-x86_64-ghostscript \
+       mingw-w64-ucrt-x86_64-gexiv2 \
+       mingw-w64-ucrt-x86_64-geocode-glib \
+       mingw-w64-ucrt-x86_64-gspell \
+       mingw-w64-ucrt-x86_64-python-pillow
+   ```
+
+4. Install `orjson`, which Gramps needs to start. MSYS2 has no package for
+   it, so pip builds it from source (that is what `rust` above is for).
+   MSYS2 marks its Python as externally managed, hence the flag:
+
+   ```bash
+   /ucrt64/bin/python -m pip install --break-system-packages orjson
+   ```
+
+5. Check the result. This changes nothing; it lists what is present and
+   missing and prints the `pacman` command for anything missing:
+
+   ```bash
+   python environment_create.py --check
+   ```
+
+Everything from the top of that list down to `gettext-tools`, plus
+`orjson`, is needed to build and start Gramps. The rest add features (maps,
+sorting, graphs, image metadata, spell checking), and `--check` lists them
+as recommended or optional.
+
+**Moving from MINGW64.** The two environments are separate trees, so
+install the packages above in UCRT64 and run `environment_create.py`
+again. With both installed it picks UCRT64 first, as long as UCRT64 passes
+the check, and rewrites the F5 configuration to match. `--env mingw64`
+keeps the old one.
 
 ---
 
@@ -261,23 +336,35 @@ image once in the README as
 
 ## check_banner.bash: GPL banner check
 
-Checks that every `.py` file changed on the branch starts with the exact
-banner in `banner_template.txt` (the Gramps GPL v2+ header). Line endings are
-normalized first, so CRLF and LF files both pass.
+Checks that every `.py` file changed on the branch starts with the Gramps
+GPL v2+ banner in `banner_template.txt`.
+
+- The copyright line in the template is a placeholder. A file passes with
+  any copyright line there, one or more of them, including indented
+  continuation lines, so files by other authors and upstream files with
+  several contributors pass. Every other line must match the template.
+- A leading `#!` line or coding line is allowed, and CRLF and LF files both
+  pass.
+- A failure names the file and the first line that differs.
 
 ```bash
-./check_banner.bash
+./check_banner.bash                    # compare against origin/functionality_base
+./check_banner.bash gramps60           # another base branch (origin/gramps60 if it exists)
+./check_banner.bash upstream/master    # any ref
+BASE_BRANCH=gramps60 ./check_banner.bash
 CHANGED_FILE=my_list.txt ./check_banner.bash   # use a different list file
 ```
 
-- It always regenerates the list from
-  `git diff --name-only origin/functionality_base...HEAD`, keeping only
-  `.py` files.
+- It builds the list from `git diff --name-only --diff-filter=ACMR
+  <base>...HEAD`, keeping only `.py` files. Deleted files are skipped.
 - It names untracked `.py` files but doesn't check them.
 - It deletes the list file afterwards if it created it.
-- Exit code: 0 if every banner matches, 1 if any is missing or different.
+- It looks for `banner_template.txt` next to the script first, then in the
+  current folder. `BANNER_FILE=...` overrides both.
+- Exit code: 0 if every banner matches, 1 if any is missing or different,
+  2 for a usage error such as an unknown base branch.
 
-Run it from the repo root, with `banner_template.txt` beside it.
+Run it from the repo root.
 
 ---
 
@@ -285,21 +372,44 @@ Run it from the repo root, with `banner_template.txt` beside it.
 
 Sets up a Gramps checkout so you can press F5 in VS Code:
 
-- Writes `.vscode/launch.json`, a "Debug Gramps outside MSYS2"
-  configuration using the MSYS2 MINGW64 Python, with `GRAMPS_RESOURCES`
-  pointing at `build/share` and the MSYS2 `bin` folders on `PATH`.
-- Writes `.vscode/settings.json`, enabling unittest discovery for
-  `*test*.py`.
-- If `build/share/gramps/authors.xml` is missing, it builds the resources
-  with `python -m build --wheel --no-isolation`, installing the `build`
-  module first if needed.
+- Finds an MSYS2 Python: UCRT64 first, then MINGW64, under
+  `C:\Program Files\Msys64` and then `C:\msys64`.
+- **Checks it before anything is written.** The chosen Python must load
+  GTK 3, Pango, PangoCairo, pycairo, librsvg and orjson, plus `build`,
+  `hatchling` and `msgfmt` when `build/share` has to be built. If none of
+  the Pythons found pass, the script stops with a report and the `pacman`
+  command that fills the gaps, instead of leaving you a confusing F5 error.
+  It never falls back to the Python that is running the script.
+- **Merges** a "Debug Gramps outside MSYS2" configuration into
+  `.vscode/launch.json`, replacing only the configuration of that name, and
+  merges the unittest settings into `.vscode/settings.json`. Test discovery
+  uses `*_test.py`, the same pattern as Gramps CI, so "passes in VS Code"
+  and "passes in CI" mean the same thing. Other
+  configurations and settings are kept. Before changing either file it
+  saves the old one as `<file>.<date>-<time>.bak`. VS Code allows comments
+  in these files; they don't survive the merge, but they are in the
+  backup. A file it can't parse is left alone, and the configuration to add
+  is printed instead.
+- Puts **one** MSYS2 toolchain on the debug `PATH`: the `bin` folder of the
+  environment it picked, plus `usr\bin`. Having both `mingw64\bin` and
+  `ucrt64\bin` there lets a DLL from the wrong tree load, which crashes in
+  ways that are very hard to trace.
+- If `build/share/gramps/authors.xml` is missing, builds the resources with
+  `python -m build --wheel --no-isolation`, using the same toolchain.
 
 ```bash
-python environment_create.py                     # current folder, home MSYS2 root
-python environment_create.py work                # use C:\msys64 (work machine)
+python environment_create.py --check             # report only; changes nothing
+python environment_create.py                     # current folder, auto-pick UCRT64/MINGW64
+python environment_create.py work                # only look in C:\msys64 (work machine)
+python environment_create.py --env ucrt64        # use this environment, or fail
+python environment_create.py --msys-root D:\msys64
 python environment_create.py --target C:\gramps_dev\gramps_buttonswap
 python environment_create.py --no-build          # only write .vscode
+python environment_create.py --no-check          # skip the GTK check (not recommended)
 ```
+
+`--check` exits with 0 if at least one environment can run Gramps, and 1
+otherwise.
 
 ---
 
@@ -312,13 +422,14 @@ missing files, an unused file and a deliberately corrupt image.
 
 - `gwizard_data_base.ged`: the tree you import first.
 - `gwizard_mergefrom.ged`: the tree you merge into it.
-- `images/FamilyTree/`: the media base path. Set it in Gramps before
+- `test_images/FamilyTree/`: the media base path. Set it in Gramps before
   importing.
-- `images/Downloads/`: media referenced by absolute path, outside the base
-  path.
+- `test_images/Downloads/`: media referenced by absolute path, outside the
+  base path.
 - `make_gwizard_testdata_images.py [IMAGES_DIR]`: regenerates both image
   folders. It defaults to
-  `C:\gramps_dev\gramps_gwizard_mediafix_plugin\images`.
+  `C:\gramps_dev\gramps_gwizard_mediafix_plugin\test_images`, the folder
+  the absolute paths in the GEDCOMs point at.
 
 `gwizard_testdata_README.txt` has the full loading steps and the expected
 match results, person by person.
@@ -327,7 +438,7 @@ match results, person by person.
 
 ## .gitignore files
 
-The `.gitignore` files in `featuredocs/` and `images/` are written for the
+The `.gitignore` files in `featuredocs/` and `test_images/` are written for the
 **feature repos**. Each one lists the shared files by name, including itself,
 so the copies stay out of feature-branch history. In gramps_devutil those
 files are already tracked, so the lists have no effect here. A new file added
@@ -339,7 +450,7 @@ and Python bytecode. It does **not** ignore `README_<feature>.md` or
 `featuredocs/images/`, because those belong to the feature and are committed
 in its repo.
 
-**When you add a shared file to `featuredocs/` or `images/`, add its name to
+**When you add a shared file to `featuredocs/` or `test_images/`, add its name to
 that folder's `.gitignore` too.** Otherwise it will show up as untracked in
 every feature repo it's copied into.
 
@@ -363,9 +474,10 @@ every feature repo it's copied into.
   - each feature has its own notes, package config and
     `featuredocs/README_<feature>.md` with screenshots
 - **Diff base:** `check_banner.bash`, the driver script and
-  `build_feature_docs.py` all compare against `functionality_base`. For a
-  feature started from another branch, pass `--parent` (or set
-  `PARENT_BRANCH`) to match it.
+  `build_feature_docs.py` all compare against `functionality_base` by
+  default. For a feature started from another branch, pass the branch to
+  `check_banner.bash`, pass `--parent` to `build_feature_docs.py`, or set
+  `PARENT_BRANCH` in the driver script.
 
 ## License
 
