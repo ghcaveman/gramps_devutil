@@ -185,15 +185,23 @@ addon zip:
 
 1. Copy `package_addon.py` into the feature repo root, unchanged. Nothing
    project-specific goes in it.
-2. Copy `addon_package.example.toml` there as `addon_package.toml`, then fill
-   it in. A repo with more than one addon gets one file per addon (for
-   example `addon_package_mediafix.toml`), and you choose one with `--config`.
+2. Copy `addon_package.example.toml` there as `addon_package_<name>.toml`
+   (for example `addon_package_mediafix.toml`), then fill it in, including
+   `branch`, the branch it is built from. Give every repo its own name: a
+   child branch then carries its parents' configs unchanged, so merges never
+   conflict on them, and the changed-files check counts the parents' files
+   as accounted for.
+
+   Without `--config`, the script uses the only `addon_package*.toml` in the
+   repo root, or, when there are several, the one whose `branch` names the
+   checked-out branch. `--which` prints the one it would use.
 
 Key config sections (all are documented in the example file):
 
 | Section             | Purpose |
 |---------------------|---------|
 | `package`, `zip_name` | Folder name in the zip and the output file name (`{package}_v{version}.zip` by default) |
+| `branch`            | The branch (or list of branches) the config is built from; picks the config when the repo holds several |
 | `[registration]`    | Fields for the generated `.gpr.py`: id, name, description, fname, toolclass, authors, Gramps version range, ... |
 | `[files]`           | `modules`, `tests`, `test_helpers`, `exclude`, `keep_unrewritten`, and an optional `[files.test_data]` tree |
 | `[[dependencies]]`  | Other addons this one needs at run time. Their modules are flattened but not bundled |
@@ -209,6 +217,7 @@ Globs: `*` and `?` match within one folder, and `**` spans folders.
 python package_addon.py 0.1.0                       # build with version 0.1.0
 python package_addon.py --version 0.1.0             # same
 python package_addon.py --config addon_package_mediafix.toml 0.1.0
+python package_addon.py --which                     # print the config it would use
 python package_addon.py --check                     # report only, write no zip
 python package_addon.py 0.1.0 --skip-pot            # no po/template.pot
 python package_addon.py 0.1.0 -o dist/MyAddon.zip   # custom output path

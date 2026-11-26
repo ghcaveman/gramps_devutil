@@ -1,15 +1,22 @@
-# addon_package.toml -- describes one Gramps addon for package_addon.py.
+# addon_package_<name>.toml -- describes one Gramps addon for package_addon.py.
 #
-# Put this file (named addon_package.toml) in the feature repo root, next to
-# package_addon.py. A repo that builds more than one addon gets one file per
-# addon, e.g. addon_package.toml and addon_package_mediafix.toml, and picks
-# one with --config. All paths are repo-relative with forward slashes.
+# Put this file in the feature repo root, next to package_addon.py, named
+# after the addon or branch (e.g. addon_package_mediafix.toml). Give every
+# repo its own name: a child branch then carries its parents' configs
+# unchanged, and merges never conflict on them. With several configs in the
+# root, package_addon.py uses the one whose branch setting below names the
+# checked-out branch (or the one given with --config). All paths are
+# repo-relative with forward slashes.
 #
 # Globs: * and ? stay within one folder, ** spans folders. __init__.py files
 # are never bundled (the addon is flat).
 
 # Folder name inside the zip, and the .gpr.py / .pot package name.
 package = "MyAddon"
+
+# The branch (or list of branches) this config is built from. Needed once a
+# repo holds more than one addon_package*.toml.
+branch = "my_feature_branch"
 
 # Optional. {package} and {version} are filled in.
 # zip_name = "{package}_v{version}.zip"

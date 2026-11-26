@@ -21,8 +21,17 @@
 """Build a standalone Gramps addon zip from a core-Gramps feature branch.
 
 Shared by every feature repo: copy this file unchanged from gramps_devutil
-into the repo root and describe the addon in ``addon_package.toml`` next to
-it (see ``addon_package.example.toml``). Nothing project-specific lives here.
+into the repo root and describe the addon in ``addon_package_<name>.toml``
+next to it (see ``addon_package.example.toml``). Nothing project-specific
+lives here.
+
+Choosing the config: with ``--config`` that file is used. Otherwise, if the
+repo root holds a single ``addon_package*.toml`` it is used; if it holds
+several, the one whose ``branch`` setting names the checked-out branch is
+used. Each repo in a branch chain names its config after itself, so a child
+branch carries its parents' configs unchanged and merges never conflict on
+them (and the changed-files check counts the parents' files as accounted
+for).
 
 What a build does:
 
@@ -58,6 +67,7 @@ Usage::
 
     python package_addon.py 0.1.0            # version positional or --version
     python package_addon.py --config addon_package_mediafix.toml 0.1.0
+    python package_addon.py --which          # print the config that would be used
     python package_addon.py --check          # only report, write no zip
 """
 
@@ -85,7 +95,7 @@ from typing import Any
 
 LOG = logging.getLogger(__name__)
 
-DEFAULT_CONFIG = "addon_package.toml"
+CONFIG_GLOB = "addon_package*.toml"
 
 # When the config names no base branch, every local or remote branch whose
 # name matches this is a candidate, and the one the branch differs from
@@ -366,7 +376,7 @@ def _check_names(plan: Plan, registration: dict[str, Any]) -> None:
 
 def load_plan(config_path: Path) -> Plan:
     """
-    Read an ``addon_package.toml`` and resolve its globs against the repo.
+    Read an ``addon_package*.toml`` and resolve its globs against the repo.
 
     The repo root is the directory holding the config file.
 
@@ -946,6 +956,74 @@ def changed_files(repo_root: Path, bases: list[str]) -> tuple[list[str] | None, 
     return sorted(set(committed) | set(working) | set(untracked)), used
 
 
+def repo_configs(repo_root: Path) -> list[Path]:
+    """Every ``addon_package*.toml`` in the repo root except the example."""
+    return sorted(
+        path
+        for path in repo_root.glob(CONFIG_GLOB)
+        if not path.name.endswith(".example.toml")
+    )
+
+
+def config_branches(config: Path) -> list[str]:
+    """
+    The branches a config is for: its top-level ``branch`` setting, a name
+    or a list of names.
+
+    :raises ValueError: When ``branch`` is not a string or a list of strings.
+    """
+    with config.open("rb") as handle:
+        value = tomllib.load(handle).get("branch", [])
+    names = [value] if isinstance(value, str) else value
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise ValueError(f"{config.name}: 'branch' must be a name or a list of names")
+    return names
+
+
+def find_config(repo_root: Path) -> Path:
+    """
+    The config to use when none is given: the only ``addon_package*.toml``
+    in ``repo_root``, or else the one whose ``branch`` names the
+    checked-out branch.
+
+    :raises FileNotFoundError: When there is no config, or none (or more
+        than one) matches the branch.
+    """
+    configs = repo_configs(repo_root)
+    if not configs:
+        raise FileNotFoundError(
+            f"No {CONFIG_GLOB} in {repo_root}; copy addon_package.example.toml "
+            "there as addon_package_<name>.toml"
+        )
+    if len(configs) == 1:
+        return configs[0]
+    names = ", ".join(c.name for c in configs)
+    current = (_git(repo_root, "rev-parse", "--abbrev-ref", "HEAD") or [""])[0]
+    if not current or current == "HEAD":
+        raise FileNotFoundError(
+            f"Several configs ({names}) and no checked-out branch to choose by; "
+            "pick one with --config"
+        )
+    matches = []
+    for config in configs:
+        try:
+            if current in config_branches(config):
+                matches.append(config)
+        except (OSError, tomllib.TOMLDecodeError) as error:
+            LOG.warning("Skipping %s when choosing a config: %s", config.name, error)
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise FileNotFoundError(
+            f'None of {names} has branch = "{current}"; add it to this '
+            "branch's config, or pick one with --config"
+        )
+    raise FileNotFoundError(
+        f"{', '.join(m.name for m in matches)} all have branch = \"{current}\"; "
+        "keep it in one, or pick one with --config"
+    )
+
+
 def unaccounted_files(plan: Plan, changed: list[str]) -> list[str]:
     """
     Changed files that no ``addon_package*.toml`` in the repo bundles,
@@ -957,9 +1035,7 @@ def unaccounted_files(plan: Plan, changed: list[str]) -> list[str]:
     """
     accounted: set[str] = set()
     ignore: list[str] = []
-    for config in sorted(plan.repo_root.glob("addon_package*.toml")):
-        if config.name.endswith(".example.toml"):
-            continue
+    for config in repo_configs(plan.repo_root):
         try:
             other = (
                 plan
@@ -1078,7 +1154,7 @@ def build_zip(plan: Plan, output: Path, version: str, pot: bool = True) -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
-        description="Build a standalone Gramps addon zip from addon_package.toml."
+        description="Build a standalone Gramps addon zip from addon_package_<name>.toml."
     )
     parser.add_argument(
         "version_pos",
@@ -1098,7 +1174,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--config",
         type=Path,
         default=None,
-        help=f"Config file (default: {DEFAULT_CONFIG} next to this script).",
+        help=(
+            f"Config file (default: the only {CONFIG_GLOB} next to this "
+            "script, or the one whose branch setting names the checked-out "
+            "branch)."
+        ),
+    )
+    parser.add_argument(
+        "--which",
+        action="store_true",
+        help="Print the config that would be used, then stop.",
     )
     parser.add_argument(
         "-o",
@@ -1182,11 +1267,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     setup_logging(args.verbose, args.log)
     script_dir = Path(__file__).resolve().parent
-    config = args.config or script_dir / DEFAULT_CONFIG
-    if not config.is_absolute():
-        config = Path.cwd() / config
     version = args.version_pos if args.version_pos is not None else args.version_opt
     try:
+        if args.config is None:
+            config = find_config(script_dir)
+        else:
+            config = args.config
+            if not config.is_absolute():
+                config = Path.cwd() / config
+        if args.which:
+            print(config.name)
+            return 0
+        if args.config is None:
+            LOG.info("Config: %s", config.name)
         plan = load_plan(config)
         if args.log is not None:
             # The log file is this run's own output, not a branch change.
