@@ -18,7 +18,13 @@
 # 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 #
 
-"""Set up a Gramps-from-source debug env. Run: python environment_create.py."""
+"""
+Set up a Gramps-from-source debug env. Run: python environment_create.py.
+
+Writes the VS Code launch/settings files, builds build/share if needed, and
+lists the files copied in from gramps_devutil in the repo's .git/info/exclude
+so they stay out of git status (and out of the feature branch).
+"""
 
 # -------------------------------------------------------------------------
 #
@@ -81,6 +87,31 @@ SETTINGS_JSON = {
     "python.testing.unittestEnabled": True,
 }
 
+# Files copied from gramps_devutil into a feature repo's root, plus the addon
+# zips package_addon.py writes there. They are local tooling, not part of the
+# feature, so they go in .git/info/exclude: that file is never committed or
+# merged, unlike the repo's own .gitignore (which belongs to Gramps). Keep this
+# in step with the copy table in README.md. featuredocs/ and test_images/ have
+# their own copied .gitignore files.
+DEVUTIL_EXCLUDES = [
+    "/addon_package.example.toml",
+    "/banner_template.txt",
+    "/check_banner.bash",
+    "/crib_notes.md",
+    "/environment_create.py",
+    "/environment_create_new_broken.py",
+    "/final_checklist.txt",
+    "/gwizard_data_base.ged",
+    "/gwizard_mergefrom.ged",
+    "/gwizard_testdata_README.txt",
+    "/make_gwizard_testdata_images.py",
+    "/package_addon.py",
+    "/todo_list.txt",
+    "/*_v*.zip",
+]
+EXCLUDE_BEGIN = "# BEGIN gramps_devutil (written by environment_create.py)"
+EXCLUDE_END = "# END gramps_devutil"
+
 
 # ------------------------------------------------------------
 #
@@ -139,6 +170,48 @@ def write_vscode(target: Path) -> None:
     LOG.info("Wrote %s", vscode / "launch.json")
 
 
+def git_dir(target: Path) -> Path | None:
+    """Return the repo's git directory, following a worktree's .git file."""
+    dot_git = target / ".git"
+    if dot_git.is_dir():
+        return dot_git
+    if dot_git.is_file():
+        text = dot_git.read_text(encoding="utf-8").strip()
+        if text.startswith("gitdir:"):
+            path = Path(text[len("gitdir:") :].strip())
+            return path if path.is_absolute() else (target / path).resolve()
+    return None
+
+
+def write_git_exclude(target: Path) -> None:
+    """
+    List the gramps_devutil copies in .git/info/exclude.
+
+    The block between EXCLUDE_BEGIN and EXCLUDE_END is replaced on every run,
+    so re-running picks up changes to DEVUTIL_EXCLUDES; anything else in the
+    file is left as it is.
+    """
+    gitdir = git_dir(target)
+    if gitdir is None:
+        LOG.warning("%s is not a git repo; skipping .git/info/exclude.", target)
+        return
+    exclude = gitdir / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    lines = (
+        exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
+    )
+    if EXCLUDE_BEGIN in lines and EXCLUDE_END in lines:
+        start = lines.index(EXCLUDE_BEGIN)
+        end = lines.index(EXCLUDE_END, start)
+        del lines[start : end + 1]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    block = [EXCLUDE_BEGIN, *DEVUTIL_EXCLUDES, EXCLUDE_END]
+    lines += ([""] if lines else []) + block
+    exclude.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    LOG.info("Wrote %d gramps_devutil entries to %s", len(DEVUTIL_EXCLUDES), exclude)
+
+
 def resources_ok(target: Path) -> bool:
     """Check build/share satisfies resourcepath.py."""
     return (target / "build" / "share" / "gramps" / "authors.xml").is_file()
@@ -182,6 +255,7 @@ def create_environment(
     msys_python = find_msys_python(msys_root)
     LOG.info("Target: %s", target)
     write_vscode(target)
+    write_git_exclude(target)
     if resources_ok(target):
         LOG.info("build/share present, skipping build.")
     elif no_build:
@@ -204,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-build",
         action="store_true",
-        help="Only write .vscode.",
+        help="Only write .vscode and .git/info/exclude.",
     )
     parser.add_argument(
         "mode",

@@ -454,6 +454,16 @@ committed in its repo. Only the shared devnotes (the two top-level `.md` files,
 `buttonswap/` and `funbase/`) are ignored, so a new feature devnote shows up as
 untracked instead of being hidden.
 
+The files copied into a feature repo's **root** (`package_addon.py`,
+`crib_notes.md`, the gwizard test data and so on) can't be listed in the
+repo's own `.gitignore`, which belongs to Gramps. `environment_create.py`
+lists them in the repo's `.git/info/exclude` instead, along with the
+`*_v*.zip` files `package_addon.py` builds. That file works like a
+`.gitignore` but is never committed or merged. The list lives in
+`DEVUTIL_EXCLUDES` in `environment_create.py`; keep it in step with the copy
+table at the top of this README. Re-running the script replaces its block in
+the file and leaves any lines of your own alone.
+
 Feature repos never commit `featuredocs/.gitignore` itself: it is copied in
 from here like the other shared files, so every repo gets the same rules. If a
 repo is tracking it, untrack it with `git rm --cached featuredocs/.gitignore`.
