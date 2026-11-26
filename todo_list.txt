@@ -1,3 +1,7 @@
+Find all report code for media and citations and add to Diff tool as a Health check report
+
+Multi-archive Record Scan throws an exception at Amanda Lanham
+
 Finish Citation Fix – add fixes and retest
 Run Citation Merge test and analyze with claude
 Re-examine GWizard file merge – have AI generate more unit test scenarios
@@ -8,9 +12,6 @@ Review gwizard.py, gwizard_common.py, etc. for commonalities
 Email Nick for instructions for using the FamilySearch key
 Check gramps for [help] buttons
 Re-start effort for html branches
-
-Add media references to citationfix
-Re-write citationfix and remove URLs from volume/page to notes section – double-check good options
 
 Attempt to finalize citationfix
 Create new .gedcom file with “fixed” citations
@@ -26,6 +27,4 @@ Media fix
 
 GoatGramps:
 Bring up-to-date
-Add attributefix
-Add buttonswap
-Add mediafix
+

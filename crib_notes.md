@@ -73,3 +73,7 @@ git config user.email "gocaveman@gmail.com"
 I see merge conflicts and I can't tell if I should accept ours or theirs.  Can you help me understand which one has newer features?
 
 git rebase -X theirs origin/functionality_base
+
+gh release delete gg-6.1.0-4 --cleanup-tag -y
+git tag -d gg-6.1.0-4
+git push --delete origin gg-6.1.0-4
