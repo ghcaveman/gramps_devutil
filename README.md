@@ -446,9 +446,16 @@ here can be committed with a plain `git add`.
 
 `featuredocs/.gitignore` also ignores the pipeline's generated output
 (`*_prompt.txt`, `*.mediawiki`, `*_image_audit.txt`, `changed_files.txt`)
-and Python bytecode. It does **not** ignore `README_<feature>.md` or
-`featuredocs/images/`, because those belong to the feature and are committed
-in its repo.
+and Python bytecode. It does **not** ignore `README_<feature>.md`,
+`featuredocs/images/`, `create_<feature>_wiki.bash` or
+`featuredocs/devnotes/<feature>/`, because those belong to the feature and are
+committed in its repo. Only the shared devnotes (the two top-level `.md` files,
+`buttonswap/` and `funbase/`) are ignored, so a new feature devnote shows up as
+untracked instead of being hidden.
+
+Feature repos never commit `featuredocs/.gitignore` itself: it is copied in
+from here like the other shared files, so every repo gets the same rules. If a
+repo is tracking it, untrack it with `git rm --cached featuredocs/.gitignore`.
 
 **When you add a shared file to `featuredocs/` or `test_images/`, add its name to
 that folder's `.gitignore` too.** Otherwise it will show up as untracked in
