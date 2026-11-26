@@ -444,9 +444,10 @@ so the copies stay out of feature-branch history. In gramps_devutil those
 files are already tracked, so the lists have no effect here. A new file added
 here can be committed with a plain `git add`.
 
-`featuredocs/.gitignore` also ignores the pipeline's generated output
-(`*_prompt.txt`, `*.mediawiki`, `*_image_audit.txt`, `changed_files.txt`)
-and Python bytecode. It does **not** ignore `README_<feature>.md`,
+`featuredocs/.gitignore` also ignores the pipeline's generated working files
+(`*_prompt.txt`, `*_image_audit.txt`, `changed_files.txt`) and Python
+bytecode. It does **not** ignore `<feature>.mediawiki` (the published wiki
+page, kept in git on purpose), `README_<feature>.md`,
 `featuredocs/images/`, `create_<feature>_wiki.bash` or
 `featuredocs/devnotes/<feature>/`, because those belong to the feature and are
 committed in its repo. Only the shared devnotes (the two top-level `.md` files,
