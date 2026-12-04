@@ -1,19 +1,17 @@
 Find all report code for media and citations and add to Diff tool as a Health check report
 
-Multi-archive Record Scan throws an exception at Amanda Lanham
+In compare windows - esp NARA, make able to copy table as csv (or tsv/similar)
+Mediafix - needs Help button to describe template variables
+Multi-archive Record Scan added checkboxes - needs testing
+Multi-Archive Citation Scan rename
+Pop-up if trying to reduce data during merge
 
-Finish Citation Fix – add fixes and retest
-Run Citation Merge test and analyze with claude
-Re-examine GWizard file merge – have AI generate more unit test scenarios
-Add nara key to nara_merge
 Explore more merge potential from wikitree notes and interface documents
 Rename any gwizard functions to have a gw_ prefix
 Review gwizard.py, gwizard_common.py, etc. for commonalities
-Email Nick for instructions for using the FamilySearch key
 Check gramps for [help] buttons
 Re-start effort for html branches
 
-Attempt to finalize citationfix
 Create new .gedcom file with “fixed” citations
 
 Use AI to suggest a way to debug plugins on Windows
@@ -21,10 +19,5 @@ Use AI to correct the “debugging/setup for gramps in Windows” web page
 Use AI to compare the mediafix feature to the built-in mediamanager
 Use AI to compare the citationfix feature to the built-in Citation Merge
 
-Squash features before adding them to GoatGramps
-Buttonswap
-Media fix
 
-GoatGramps:
-Bring up-to-date
-
+Counter for API keys to be more visible, add predicted cost to operations
