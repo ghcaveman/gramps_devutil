@@ -21,3 +21,31 @@ Use AI to compare the citationfix feature to the built-in Citation Merge
 
 
 Counter for API keys to be more visible, add predicted cost to operations
+
+Something to consider for later:
+
+Earlier you asked about split the tool registrations into one .gpr.py per branch, and I don't know what the impact of that is, or if there is a wrong or right path forward there
+
+Splitting is the better path for how you work, and it's low-risk, but it isn't urgent. Staying as you are isn't wrong; it just keeps costing you merge conflicts.
+
+What changes
+
+At the moment every branch adds its tools to Gramps' own gramps\plugins\tool\tools.gpr.py. Splitting means each branch would get a small file of its own instead, such as gwizard_nara_merge.gpr.py in the same folder. Gramps reads every *.gpr.py file in its plugin folders, and upstream already keeps two in that folder (tools.gpr.py and toolsdebug.gpr.py). For anyone running Gramps, nothing visible changes.
+
+What it doesn't affect
+
+Your addon builds. package_addon.py builds each addon's registration from its addon_package_*.toml, and the toml configs already exclude tools.gpr.py. The split only matters when running from source and in goatgramps/core.
+Menu order. Your Tools menu order comes from the sort key in viewmanager.py, not from the order tools are registered, so it stays the same.
+
+What you gain
+
+Fewer merge conflicts. Every merge down the chain (filemerge → mediafix → citationfix → each archive branch) currently changes the same file in two places, which is where most of your conflicts come from. With separate files, each branch only ever touches its own.
+One less upstream file in core. tools.gpr.py in goatgramps/core would be back to plain upstream, so there's one less file to remember when you update the fork.
+It follows your rule. Every file would belong to exactly one branch.
+
+The two things to decide
+
+Where the Multi-Archive Record Scan and Citation Scan register. Every archive branch registers these two today. With separate files, each archive branch's own file would carry the same two entries. That doesn't cause conflicts, because they're different files, but in core 8 files would register the same tool. Your NARA toml already notes that Gramps keeps one registration per id, so it works, but the entries are duplicated. The alternative is to register them once in filemerge. They would then also show up in a plain filemerge build that has no archive sources, which goes against your Nov 26 decision. I'd keep them in each archive branch's file.
+po/POTFILES.in stays shared. It's Gramps' list of files containing translatable text, and upstream's tests expect a single list. Each branch still adds its own lines, but those are one-line additions, so they conflict much less than the registration blocks did.
+
+The cost is a one-time move in each of the 11 branches: cut the branch's own entries out of tools.gpr.py into its new file. That's best done right after the chain is fully merged, so that every branch starts from the same base.

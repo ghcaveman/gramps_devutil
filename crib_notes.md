@@ -74,8 +74,8 @@ I see merge conflicts and I can't tell if I should accept ours or theirs.  Can y
 
 git rebase -X theirs origin/functionality_base
 
-gramps\plugins\tool\gwizard_mediafix_common.py has copyable-text support is in the shared SelectableLabel class. It calls set_selectable(), so users can select and copy its text.
+gramps\gui\gwizard\gwizard_filemerge_widgets.py has copyable-text support is in the shared SelectableLabel class. It calls set_selectable(), so users can select and copy its text.
 
-gh release delete gg-6.1.0-4 --cleanup-tag -y
-git tag -d gg-6.1.0-4
-git push --delete origin gg-6.1.0-4
+gh release delete gg-6.1.0-5 --cleanup-tag -y
+git tag -d gg-6.1.0-5
+git push --delete origin gg-6.1.0-5
