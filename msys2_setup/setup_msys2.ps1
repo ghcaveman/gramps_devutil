@@ -90,7 +90,8 @@ param(
     [string]$Machine,
     [string]$MsysRoot,
     [string]$WinTemp,
-    [ValidateSet('install', 'packages', 'system', 'user', 'venv', 'all')]
+    # Not a ValidateSet: with powershell -File, "packages,system" arrives as
+    # one string, so the list is split and checked below.
     [string[]]$Steps = @('all'),
     [string]$GrampsSrc = 'C:\gramps_dev\goatgramps_core',
     [switch]$RemoveMingw64,
@@ -100,6 +101,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+$ValidSteps = @('install', 'packages', 'system', 'user', 'venv', 'all')
+$Steps = @($Steps | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ } |
+    ForEach-Object { $_.ToLower() })
+$badSteps = @($Steps | Where-Object { $ValidSteps -notcontains $_ })
+if ($badSteps.Count -gt 0) {
+    throw "Unknown step(s): $($badSteps -join ', '). Valid steps: $($ValidSteps -join ', ')"
+}
 $BashScript = Join-Path $PSScriptRoot 'setup_msys2_ucrt64.bash'
 $InstallerUrl = 'https://github.com/msys2/msys2-installer/releases/latest/download/msys2-x86_64-latest.exe'
 

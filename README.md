@@ -43,7 +43,8 @@ gramps_devutil/
 ├── environment_create.py            sets up VS Code F5 debugging of Gramps
 ├── msys2_setup/                     installs/updates MSYS2 for Gramps (not copied)
 │   ├── setup_msys2.ps1              Windows side: installs MSYS2, runs the steps
-│   └── setup_msys2_ucrt64.bash      MSYS2 side: packages, tweaks, VS Code, venv
+│   ├── setup_msys2_ucrt64.bash      MSYS2 side: packages, tweaks, VS Code, venv
+│   └── fix_vscode_python_interpreters.py  VS Code's remembered interpreters -> UCRT64
 ├── crib_notes.md                    git commands for the fork/branch workflow
 ├── final_checklist.txt              what to check before a feature is done
 ├── todo_list.txt                    running to-do list
@@ -135,6 +136,18 @@ The steps:
 - **venv**: `<temp>\grampspythonenv`, made the way `aio/build.sh` makes it
   (`--system-site-packages`, same pip packages, plus `types-requests`), so
   you can debug without building the installer. `build.sh` remakes it.
+
+VS Code's Python extensions also remember an interpreter for every
+workspace, in VS Code's own storage rather than in `.vscode`, so
+environment_create.py (which fixes F5) doesn't reach them; they drive the
+Testing panel, IntelliSense and "Run Python File". With every VS Code window
+closed, run this from PowerShell or an MSYS2 window as the user you develop
+as; `--dry-run` reports first, and each changed database is backed up:
+
+```bash
+python C:/gramps_dev/gramps_devutil/msys2_setup/fix_vscode_python_interpreters.py --dry-run
+python C:/gramps_dev/gramps_devutil/msys2_setup/fix_vscode_python_interpreters.py
+```
 
 MINGW64 is kept until you add `-RemoveMingw64`, which uninstalls every
 MINGW64 package and drops MINGW64 terminal profiles from VS Code. Do that
