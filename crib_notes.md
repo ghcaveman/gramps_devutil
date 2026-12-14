@@ -76,6 +76,6 @@ git rebase -X theirs origin/functionality_base
 
 gramps\gui\gwizard\gwizard_filemerge_widgets.py has copyable-text support is in the shared SelectableLabel class. It calls set_selectable(), so users can select and copy its text.
 
-gh release delete gg-6.1.0-5 --cleanup-tag -y
-git tag -d gg-6.1.0-5
-git push --delete origin gg-6.1.0-5
+gh release delete gg-6.1.0-6 --cleanup-tag -y
+git tag -d gg-6.1.0-6
+git push --delete origin gg-6.1.0-6

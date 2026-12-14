@@ -26,6 +26,7 @@ Copy layout in a feature repo:
 | `check_banner.bash`       | repo root                   |
 | `banner_template.txt`     | repo root                   |
 | `environment_create.py`   | repo root (or run from here with `--target`) |
+| `msys2_setup/`            | master copy only; excluded if present in feature repos |
 | `featuredocs/`            | `featuredocs/`              |
 | `test_images/`            | `test_images/` (gwizard repos) |
 | `gwizard_*.ged`, test-data README and image script | repo root (gwizard repos) |
@@ -40,6 +41,9 @@ gramps_devutil/
 ├── check_banner.bash                checks GPL banners on changed .py files
 ├── banner_template.txt              the banner check_banner.bash expects
 ├── environment_create.py            sets up VS Code F5 debugging of Gramps
+├── msys2_setup/                     installs/updates MSYS2 for Gramps (not copied)
+│   ├── setup_msys2.ps1              Windows side: installs MSYS2, runs the steps
+│   └── setup_msys2_ucrt64.bash      MSYS2 side: packages, tweaks, VS Code, venv
 ├── crib_notes.md                    git commands for the fork/branch workflow
 ├── final_checklist.txt              what to check before a feature is done
 ├── todo_list.txt                    running to-do list
@@ -81,6 +85,64 @@ gramps_devutil/
 - **Pillow** (`pip install pillow`) only to regenerate the test images.
 
 ### Setting up MSYS2
+
+**Scripted setup (both machines).** `msys2_setup\setup_msys2.ps1` does
+everything below, plus the local tweaks, and moves a MINGW64 setup over to
+UCRT64. Every run checks what is already there, so it is safe to repeat,
+and every file it changes is backed up first as `<file>.<date>-<time>.bak`.
+Add `-DryRun` to see what it would change without changing anything.
+
+| Machine | MSYS2 root                  | Temp folder (mounted at `/tmp`) | Dev user        |
+|---------|-----------------------------|---------------------------------|-----------------|
+| `home`  | `C:\Program Files\msys64` | `C:\tmp`                       | `gramps`        |
+| `work`  | `C:\msys64`                | `C:\temp`                      | your login user |
+
+```powershell
+# Elevated PowerShell (Run as administrator): the machine-wide steps
+powershell -ExecutionPolicy Bypass -File C:\gramps_dev\gramps_devutil\msys2_setup\setup_msys2.ps1 -Machine home -Steps install,packages,system
+# Then logged in as the user you develop as (home: gramps):
+powershell -ExecutionPolicy Bypass -File C:\gramps_dev\gramps_devutil\msys2_setup\setup_msys2.ps1 -Machine home -Steps user,venv
+# Work laptop, where you develop as the login user (elevated shell):
+powershell -ExecutionPolicy Bypass -File C:\gramps_dev\gramps_devutil\msys2_setup\setup_msys2.ps1 -Machine work
+```
+
+The steps:
+
+- **install**: downloads the MSYS2 installer into the temp folder and
+  installs to the MSYS2 root. Skipped if MSYS2 is already there.
+- **packages**: `pacman -Syuu` until up to date, then the package list in
+  `goatgramps_core\aio\build.sh` (read from the file, so it stays in step;
+  `-GrampsSrc` points elsewhere), the pinned versions build.sh installs, and
+  `gtk3`, `librsvg`, `gettext-tools`, `python-hatchling` for
+  `environment_create.py`. Also installs `gh`, `black` and `mypy`, and
+  `orjson` (pip) into the UCRT64 Python. Installs the UCRT64 twin of every
+  MINGW64 package you installed yourself, and writes a report
+  (`<temp>\mingw64_migration_<date>.txt`) of anything with no twin and of the
+  pip packages in the MINGW64 Python. Rebuilds the UCRT64 CA bundle with
+  `trust extract` when `update-ca-trust` fails (it does under Program Files).
+- **system**: mounts the temp folder at `/tmp` in `/etc/fstab`, points
+  `TMP`/`TEMP`/`TMPDIR` at `/tmp` in `/etc/profile.d/windowstmp.sh`, and
+  removes the older copy of that override from `/etc/bash.bashrc`. Close
+  every MSYS2 window and VS Code terminal afterwards so the mount changes.
+- **user** (the Windows user running it): in `~/.bashrc` and
+  `~/.bash_profile` turns the old `MSYSTEM=MINGW64`, `/mingw64/bin` PATH,
+  `TMP`/`TEMP` and `gh` alias lines into no-ops, and adds a marked block (a
+  note when a shell isn't UCRT64, and a `grampsvenv` alias). Sets git
+  `core.autocrlf`, `pull.rebase` and `pull.ff`, runs `gh auth setup-git` if
+  gh is logged in, and in the VS Code user `settings.json` adds an
+  **MSYS2 UCRT64** terminal profile (made the default) and points
+  `python.defaultInterpreterPath` at the venv.
+- **venv**: `<temp>\grampspythonenv`, made the way `aio/build.sh` makes it
+  (`--system-site-packages`, same pip packages, plus `types-requests`), so
+  you can debug without building the installer. `build.sh` remakes it.
+
+MINGW64 is kept until you add `-RemoveMingw64`, which uninstalls every
+MINGW64 package and drops MINGW64 terminal profiles from VS Code. Do that
+once Gramps runs from UCRT64 (`python environment_create.py --check`). The
+bash script also runs on its own from any MSYS2 shell:
+`msys2_setup/setup_msys2_ucrt64.bash --help`.
+
+**By hand:**
 
 Gramps on Windows runs on MSYS2's Python and GTK, not on a python.org
 install. MSYS2 has several environments; use **UCRT64**. MSYS2 recommends
@@ -403,6 +465,8 @@ Sets up a Gramps checkout so you can press F5 in VS Code:
   environment it picked, plus `usr\bin`. Having both `mingw64\bin` and
   `ucrt64\bin` there lets a DLL from the wrong tree load, which crashes in
   ways that are very hard to trace.
+- Lists the files copied in from gramps_devutil in the repo's
+  `.git/info/exclude` (see [.gitignore files](#gitignore-files)).
 - If `build/share/gramps/authors.xml` is missing, builds the resources with
   `python -m build --wheel --no-isolation`, using the same toolchain.
 

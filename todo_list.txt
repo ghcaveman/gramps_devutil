@@ -1,14 +1,7 @@
-Find all report code for media and citations and add to Diff tool as a Health check report
 
 In compare windows - esp NARA, make able to copy table as csv (or tsv/similar)
-Mediafix - needs Help button to describe template variables
-Multi-archive Record Scan added checkboxes - needs testing
-Multi-Archive Citation Scan rename
-Pop-up if trying to reduce data during merge
 
-Explore more merge potential from wikitree notes and interface documents
 Rename any gwizard functions to have a gw_ prefix
-Review gwizard.py, gwizard_common.py, etc. for commonalities
 Check gramps for [help] buttons
 Re-start effort for html branches
 
