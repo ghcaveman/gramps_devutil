@@ -722,6 +722,19 @@ def write_git_exclude(target: Path) -> None:
 # Build
 #
 # ------------------------------------------------------------
+def is_gramps_checkout(target: Path) -> bool:
+    """A Gramps source tree: Gramps.py beside the gramps package and pyproject.
+
+    Gramps.py alone isn't enough: GoatGramps' mac/ folder has its own
+    Gramps.py launcher, and must not get a .vscode folder.
+    """
+    return (
+        (target / "Gramps.py").is_file()
+        and (target / "gramps" / "__init__.py").is_file()
+        and (target / "pyproject.toml").is_file()
+    )
+
+
 def resources_ok(target: Path) -> bool:
     """Check build/share satisfies resourcepath.py."""
     return (target / "build" / "share" / "gramps" / "authors.xml").is_file()
@@ -764,7 +777,7 @@ def create_environment(
 ) -> None:
     """Create everything needed for F5 in a Gramps checkout."""
     target = target.resolve()
-    if not (target / "Gramps.py").is_file():
+    if not is_gramps_checkout(target):
         raise SetupError("Not a Gramps checkout: %s" % target)
     need_build = not no_build and not resources_ok(target)
     toolchain = select_toolchain(roots, envs, need_build, run_check)
