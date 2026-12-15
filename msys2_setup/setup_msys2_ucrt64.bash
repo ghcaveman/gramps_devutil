@@ -40,7 +40,8 @@
 #                        system    /tmp mount in /etc/fstab, TMP/TEMP in
 #                                  /etc/profile.d, old bash.bashrc override  [admin]
 #                        user      ~/.bashrc, ~/.bash_profile, ~/.gitconfig and
-#                                  VS Code user settings of the CURRENT user
+#                                  VS Code user settings (UCRT64 terminal,
+#                                  UCRT64 Python) of the CURRENT user
 #                        venv      the Python venv aio/build.sh makes
 #                                  (<wintemp>\grampspythonenv), plus dev tools
 #                      Default: packages system user venv
@@ -534,7 +535,7 @@ update_vscode_settings() {
     [[ -x $py ]] || { warn "no $py yet (run the packages step); VS Code skipped"; return 0; }
     GD_SETTINGS="$(cygpath -w "$settings")" \
         GD_BASH="$(cygpath -w /usr/bin/bash.exe)" \
-        GD_VENV_PY="$VENV_WIN\\bin\\python.exe" \
+        GD_PY="$(cygpath -w $UCRT/bin/python.exe)" \
         GD_REMOVE_MINGW64="$REMOVE_MINGW64" \
         GD_DRY_RUN="$DRY_RUN" \
         GD_STAMP="$STAMP" \
@@ -614,14 +615,21 @@ if old and os.environ.get("GD_REMOVE_MINGW64"):
 elif old:
     print("    kept MINGW64 terminal profile(s) %s; --remove-mingw64 drops them" % old)
 data["terminal.integrated.defaultProfile.windows"] = profile_name
-data["python.defaultInterpreterPath"] = os.environ["GD_VENV_PY"]
+# The UCRT64 Python, the same one F5 uses (environment_create.py). Not the
+# venv: the Python extensions would then "activate" it in every new terminal
+# with a Windows-path `source` command, which MSYS2 bash can't run. Terminal
+# activation is off for the same reason; use the grampsvenv alias instead.
+data["python.defaultInterpreterPath"] = os.environ["GD_PY"]
+data["python.terminal.activateEnvironment"] = False
+data["python-envs.terminal.autoActivationType"] = "off"
 
 if json.dumps(data, sort_keys=True) == before:
     print("    %s: already up to date" % path)
     sys.exit(0)
 if dry:
     print("    [dry-run] would set the %r terminal profile (default)," % profile_name)
-    print("              python.defaultInterpreterPath = %s" % os.environ["GD_VENV_PY"])
+    print("              python.defaultInterpreterPath = %s" % os.environ["GD_PY"])
+    print("              terminal auto-activation off")
     sys.exit(0)
 if raw:
     bak = "%s.%s.bak" % (path, os.environ["GD_STAMP"])

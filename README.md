@@ -132,7 +132,9 @@ The steps:
   `core.autocrlf`, `pull.rebase` and `pull.ff`, runs `gh auth setup-git` if
   gh is logged in, and in the VS Code user `settings.json` adds an
   **MSYS2 UCRT64** terminal profile (made the default) and points
-  `python.defaultInterpreterPath` at the venv.
+  `python.defaultInterpreterPath` at the UCRT64 Python (the one F5 uses). It
+  turns off the Python extensions' terminal auto-activation, which types a
+  Windows-path `source` command that MSYS2 bash can't run; use `grampsvenv`.
 - **venv**: `<temp>\grampspythonenv`, made the way `aio/build.sh` makes it
   (`--system-site-packages`, same pip packages, plus `types-requests`), so
   you can debug without building the installer. `build.sh` remakes it.
