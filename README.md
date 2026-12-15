@@ -113,9 +113,13 @@ The steps:
   installs to the MSYS2 root. Skipped if MSYS2 is already there.
 - **packages**: `pacman -Syuu` until up to date, then the package list in
   `goatgramps_core\aio\build.sh` (read from the file, so it stays in step;
-  `-GrampsSrc` points elsewhere), the pinned versions build.sh installs, and
-  `gtk3`, `librsvg`, `gettext-tools`, `python-hatchling` for
-  `environment_create.py`. Also installs `gh`, `black` and `mypy`, and
+  `-GrampsSrc` points elsewhere), and `gtk3`, `librsvg`, `gettext-tools`,
+  `python-hatchling` for `environment_create.py`. It installs the current
+  `gspell`, `enchant` and `graphviz`, not the older versions build.sh pins:
+  those can break after an MSYS2 update (in Dec 2026 the pinned gspell 1.14.0
+  needed ICU 78 while MSYS2 had moved to ICU 79, so Gramps wouldn't start).
+  `-AioPins` installs the pinned ones anyway; build.sh installs them itself
+  when you build the installer. Also installs `gh`, `black` and `mypy`, and
   `orjson` (pip) into the UCRT64 Python. Installs the UCRT64 twin of every
   MINGW64 package you installed yourself, and writes a report
   (`<temp>\mingw64_migration_<date>.txt`) of anything with no twin and of the

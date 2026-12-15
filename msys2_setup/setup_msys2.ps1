@@ -62,6 +62,11 @@
     After migrating, uninstall the MINGW64 packages and drop MINGW64
     VS Code terminal profiles.
 
+.PARAMETER AioPins
+    Also install the older pinned package versions aio/build.sh uses. Only
+    needed to build the installer (build.sh installs them itself); they can
+    stop Gramps starting after an MSYS2 update.
+
 .PARAMETER GitName
     git user.name to set (user step). Optional.
 
@@ -95,6 +100,7 @@ param(
     [string[]]$Steps = @('all'),
     [string]$GrampsSrc = 'C:\gramps_dev\goatgramps_core',
     [switch]$RemoveMingw64,
+    [switch]$AioPins,
     [string]$GitName,
     [string]$GitEmail,
     [switch]$DryRun
@@ -249,6 +255,7 @@ $env:GD_GIT_EMAIL = $GitEmail
 $bashArgs = @()
 foreach ($s in $bashSteps) { $bashArgs += "--step $s" }
 if ($RemoveMingw64) { $bashArgs += '--remove-mingw64 --yes' }
+if ($AioPins) { $bashArgs += '--aio-pins' }
 if ($DryRun) { $bashArgs += '--dry-run' }
 $extra = ''
 if ($GitName) { $extra += ' --git-name "$GD_GIT_NAME"' }

@@ -51,6 +51,11 @@
 #   --gramps-src PATH  Gramps checkout whose aio/build.sh lists the packages.
 #                      Default: $GD_GRAMPS_SRC, else C:\gramps_dev\goatgramps_core
 #   --remove-mingw64   After migrating, uninstall every MINGW64 package.
+#   --aio-pins         Also install the older pinned package versions that
+#                      aio/build.sh installs (only for building the installer;
+#                      build.sh installs them itself). Off by default: they
+#                      can break after an MSYS2 update (gspell 1.14.0 needs
+#                      ICU 78; Dec 2026 MSYS2 has ICU 79, so Gramps won't start).
 #   --yes              Don't ask before removing MINGW64 packages.
 #   --git-name NAME    Set git user.name  (only if given)
 #   --git-email ADDR   Set git user.email (only if given)
@@ -72,10 +77,12 @@ UPFX="mingw-w64-ucrt-x86_64-"
 MPFX="mingw-w64-x86_64-"
 
 # Packages on top of what aio/build.sh installs: what environment_create.py
-# checks for, plus the dev tools (gh, black, mypy). Names without the prefix.
+# checks for, the dev tools (gh, black, mypy), and current versions of the
+# three packages build.sh pins to older versions. Names without the prefix.
 EXTRA_UCRT_PKGS=(
     gtk3 librsvg gettext-tools python-hatchling python-imagesize
     github-cli python-black python-mypy python-orjson
+    gspell enchant graphviz
 )
 EXTRA_MSYS_PKGS=(git wget unzip)
 
@@ -175,6 +182,7 @@ is_admin_writable() {
 STEPS=()
 DRY_RUN=""
 REMOVE_MINGW64=""
+AIO_PINS=""
 ASSUME_YES=""
 GIT_NAME=""
 GIT_EMAIL=""
@@ -187,6 +195,7 @@ while [[ $# -gt 0 ]]; do
     --wintemp) WINTEMP="$2"; shift 2 ;;
     --gramps-src) GRAMPS_SRC="$2"; shift 2 ;;
     --remove-mingw64) REMOVE_MINGW64=1; shift ;;
+    --aio-pins) AIO_PINS=1; shift ;;
     --yes) ASSUME_YES=1; shift ;;
     --git-name) GIT_NAME="$2"; shift 2 ;;
     --git-email) GIT_EMAIL="$2"; shift 2 ;;
@@ -308,7 +317,9 @@ step_packages() {
 
     info "Installing Gramps prerequisites and dev tools"
     run pacman -S --needed --noconfirm "${pkgs[@]}" || warn "pacman -S of the prerequisites failed"
-    if [[ ${#pinned[@]} -gt 0 ]]; then
+    if [[ ${#pinned[@]} -gt 0 && -z $AIO_PINS ]]; then
+        note "Not installing build.sh's ${#pinned[@]} pinned older versions (use --aio-pins)"
+    elif [[ ${#pinned[@]} -gt 0 ]]; then
         info "Installing the pinned package versions build.sh uses"
         run pacman -U --needed --noconfirm "${pinned[@]}" || warn "pacman -U of the pinned packages failed"
     fi
