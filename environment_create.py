@@ -145,6 +145,14 @@ REQUIREMENTS = (
     Requirement("cairo", "pycairo", "module", ("cairo",), REQUIRED, ("python-cairo",)),
     Requirement("rsvg", "librsvg", "gi", ("Rsvg",), REQUIRED, ("librsvg",), "2.0"),
     Requirement("orjson", "orjson", "module", ("orjson",), REQUIRED, pip="orjson"),
+    # certifi provides a curated bundle of CA certificates used by many
+    # networking libraries (e.g., urllib3, requests). It is imported by the
+    # filesystem session module, so Gramps cannot start without it.
+    Requirement("certifi", "certifi", "module", ("certifi",), REQUIRED, pip="certifi"),
+    # requests is used for HTTP communication in the FS sync code. It is a
+    # pure‑Python package that depends on certifi, urllib3, etc., so we list it
+    # explicitly to ensure the environment includes it.
+    Requirement("requests", "requests", "module", ("requests",), REQUIRED, pip="requests"),
     Requirement(
         "build", "build module", "module", ("build",), BUILD, ("python-build",)
     ),
@@ -745,6 +753,25 @@ def build_resources(target: Path, toolchain: Toolchain) -> None:
     cmd = [str(toolchain.python), "-m", "build", "--wheel", "--no-isolation"]
     LOG.info("Building resources in %s ...", target)
     subprocess.run(cmd, cwd=str(target), env=toolchain.run_env(), check=True)
+    # After the wheel build the static data (icons, images, etc.) are placed
+    # under ``build/share``.  Some installations (or a previous ``--no-build``
+    # run) may have omitted the ``images`` directory, which causes the GUI
+    # to crash when it tries to load ``gramps.png``.  Ensure the image folder
+    # exists and copy the source icons if they are missing.
+    # Ensure the static image assets are present.  Some installations (or a prior
+    # ``--no-build`` run) may have a ``build/share`` tree without the ``images``
+    # subdirectory, which causes the GUI to crash when it tries to load the
+    # application icon.  We copy the source ``images`` directory into the build
+    # location if it is missing.
+    images_src = target / "images"
+    images_dst = target / "build" / "share" / "gramps" / "images"
+    if images_src.is_dir():
+        images_dst.mkdir(parents=True, exist_ok=True)
+        for src_file in images_src.iterdir():
+            dst_file = images_dst / src_file.name
+            if not dst_file.is_file():
+                LOG.info("Copying %s -> %s", src_file, dst_file)
+                dst_file.write_bytes(src_file.read_bytes())
 
 
 # ------------------------------------------------------------
@@ -782,6 +809,23 @@ def create_environment(
     need_build = not no_build and not resources_ok(target)
     toolchain = select_toolchain(roots, envs, need_build, run_check)
     LOG.info("Using MSYS2 %s", toolchain.describe())
+    # ---------------------------------------------------------------------
+    # Ensure the MSYS2 Python interpreter is the first one on PATH.
+    #
+    # The AIO build script (aio/build.sh) creates a virtual environment using the
+    # interpreter that is found first on the PATH.  When the developer runs the
+    # script from a Windows terminal the Windows‑store Python can appear before
+    # the MSYS2 interpreter, causing the installer to embed the wrong binary.
+    #
+    # By prepending the MSYS2 ``/usr/bin`` directory (which contains a symlink
+    # to the correct ``python`` executable) we guarantee that any subsequent
+    # ``python -m venv`` or ``pip`` invocation uses the MSYS2 interpreter, without
+    # hard‑coding an absolute Windows path.  This works regardless of where the
+    # MSYS2 root lives because the path is resolved inside the MSYS2 environment.
+    # ---------------------------------------------------------------------
+    msys_python_dir = str(Path("/usr/bin"))
+    existing_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = os.pathsep.join([msys_python_dir, existing_path])
     if toolchain.env == "mingw64":
         LOG.warning(
             "MSYS2 is deprecating MINGW64 and has started dropping packages from"
