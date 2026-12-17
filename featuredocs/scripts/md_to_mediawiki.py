@@ -25,59 +25,158 @@ import re
 import sys
 from pathlib import Path
 
+ITEM_RE = re.compile(r"^(\s*)(?:(\d+)\.|[-*])\s+(.*)$")
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+
+
+def convert_inline(text: str) -> str:
+    """Convert the images, links, emphasis and code in one line of text."""
+    # Convert Images: ![Caption](images/foo.png) -> [[File:foo.png|thumb|Caption]]
+    text = re.sub(
+        r"!\[([^\]]*)\]\((?:[^)/]+/)*([^)]+)\)",
+        r"[[File:\2|thumb|\1]]",
+        text,
+    )
+
+    # Convert Links: [Text](https://url) -> [https://url Text]
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"[\2 \1]", text)
+
+    # Convert Bold (**text**) and Italic (*text*)
+    text = re.sub(r"\*\*(.+?)\*\*", r"'''\1'''", text)
+    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"''\1''", text)
+
+    # Convert Inline Code (`code`)
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+
+def steps_go_on(lines: list[str], start: int, number: int) -> bool:
+    """
+    Return True when the numbered list interrupted at lines[start] goes on
+    below, in the same section, with the step after number.
+    """
+    in_code_block = False
+    for line in lines[start:]:
+        if line.strip().startswith("```"):
+            in_code_block = not in_code_block
+        if in_code_block:
+            continue
+        if HEADING_RE.match(line):
+            return False
+        item = ITEM_RE.match(line)
+        if item and item.group(2) and not item.group(1):
+            return int(item.group(2)) == number + 1
+    return False
+
 
 def md_to_mediawiki(md_text: str) -> str:
-    lines = md_text.splitlines()
-    out = []
-    in_code_block = False
+    """
+    Convert Markdown to MediaWiki markup.
 
-    for line in lines:
-        # Handle fenced code blocks
-        if line.strip().startswith("```"):
-            lang = line.strip().lstrip("`").strip()
-            if not in_code_block:
-                in_code_block = True
-                out.append(f'<syntaxhighlight lang="{lang or "text"}">')
-            else:
+    MediaWiki ends a list, and starts numbering again at 1, at a blank line or
+    at any line without the list's own prefix. So blank lines between items
+    are dropped, nested items get the prefix of the items above them ("#*"),
+    and other text inside an item becomes an indented line ("#:").
+    """
+    lines = md_text.splitlines()
+    out: list[str] = []
+    in_code_block = False
+    code_indent = 0
+    # The open list items, outermost first: indentation and "#" or "*".
+    stack: list[tuple[int, str]] = []
+    step = 0  # number of the last outermost numbered item
+    blank = False  # a blank line was held back inside a list
+    can_join = False  # the last line written is text a wrapped line belongs to
+
+    def prefix() -> str:
+        """Return the wiki prefix of the innermost open item."""
+        return "".join(marker for _indent, marker in stack)
+
+    for index, raw_line in enumerate(lines):
+        is_fence = raw_line.strip().startswith("```")
+        if in_code_block:
+            if is_fence:
                 in_code_block = False
                 out.append("</syntaxhighlight>")
+            else:
+                lead = len(raw_line) - len(raw_line.lstrip(" "))
+                out.append(raw_line[min(lead, code_indent) :])
             continue
 
-        if in_code_block:
-            out.append(line)
+        line = raw_line.expandtabs(4)
+        text = line.strip()
+        indent = len(line) - len(line.lstrip())
+
+        if not text:
+            if stack:
+                blank = True
+            else:
+                out.append("")
+            can_join = False
             continue
 
-        # Convert Headings (# -> =, ## -> ==, etc.)
-        heading_match = re.match(r"^(#{1,6})\s+(.*)$", line)
-        if heading_match:
-            level = "=" * len(heading_match.group(1))
-            out.append(f"{level} {heading_match.group(2).strip()} {level}")
+        heading = HEADING_RE.match(line)
+        item = None if heading or is_fence else ITEM_RE.match(line)
+        in_steps = bool(stack) and stack[0][1] == "#"
+
+        if item:
+            marker = "#" if item.group(2) else "*"
+            if (
+                marker == "*"
+                and in_steps
+                and indent <= stack[0][0]
+                and steps_go_on(lines, index, step)
+            ):
+                # Bullets under a step that were not indented.
+                indent = stack[0][0] + 1
+            outer = stack[0] if stack else None
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            if outer and not stack and outer[1] != marker:
+                out.append("")  # a different list starts here
+            stack.append((indent, marker))
+            if len(stack) == 1 and item.group(2):
+                step = int(item.group(2))
+            out.append(f"{prefix()} {convert_inline(item.group(3).strip())}")
+            blank = False
+            can_join = True
             continue
 
-        # Convert Images: ![Caption](images/foo.png) -> [[File:foo.png|thumb|Caption]]
-        line = re.sub(
-            r"!\[([^\]]*)\]\((?:[^)/]+/)*([^)]+)\)",
-            r"[[File:\2|thumb|\1]]",
-            line,
-        )
+        if stack and not heading:
+            if can_join and not is_fence and not text.startswith(("|", "<")):
+                # The rest of an item that is wrapped over several lines.
+                out[-1] += " " + convert_inline(text)
+                continue
+            inside = indent > stack[0][0]
+            if inside or (in_steps and steps_go_on(lines, index, step)):
+                while len(stack) > 1 and stack[-1][0] >= indent:
+                    stack.pop()
+                lead_in = prefix() + ": "
+                blank = False
+            else:
+                lead_in = ""
+        else:
+            lead_in = ""
 
-        # Convert Links: [Text](https://url) -> [https://url Text]
-        line = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"[\2 \1]", line)
+        if not lead_in and stack:
+            stack.clear()
+            if blank:
+                out.append("")
+            blank = False
 
-        # Convert Bold (**text**) and Italic (*text*)
-        line = re.sub(r"\*\*(.+?)\*\*", r"'''\1'''", line)
-        line = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"''\1''", line)
-
-        # Convert Inline Code (`code`)
-        line = re.sub(r"`([^`]+)`", r"<code>\1</code>", line)
-
-        # Convert Ordered Lists (1. item -> # item)
-        line = re.sub(r"^\s*\d+\.\s+", "# ", line)
-
-        # Convert Unordered Lists (- item or * item -> * item)
-        line = re.sub(r"^\s*[-*]\s+", "* ", line)
-
-        out.append(line)
+        if is_fence:
+            lang = text.lstrip("`").strip()
+            in_code_block = True
+            code_indent = indent
+            out.append(f'{lead_in}<syntaxhighlight lang="{lang or "text"}">')
+            can_join = False
+        elif heading:
+            # Convert Headings (# -> =, ## -> ==, etc.)
+            level = "=" * len(heading.group(1))
+            out.append(f"{level} {heading.group(2).strip()} {level}")
+            can_join = False
+        else:
+            out.append(lead_in + convert_inline(text if lead_in else line))
+            can_join = bool(lead_in)
 
     return "\n".join(out)
 

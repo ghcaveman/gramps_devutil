@@ -45,6 +45,11 @@ gramps_versions = ["5.2.0", "6.2"]
 # [registration.extra]
 # requires_mod = ["somepackage"]
 
+# Used only by featuredocs/build_feature_docs.py, for the addon's wiki page.
+# The page starts "My Addon is a third-party addon that <summary>."
+# [wiki]
+# summary = "finds and fixes one kind of problem in a Family Tree"
+
 [files]
 # Modules bundled flat into <package>/. Imports between them are rewritten
 # from each file's path, e.g. gramps/gui/x/foo.py makes

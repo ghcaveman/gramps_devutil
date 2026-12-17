@@ -1,5 +1,5 @@
 {{Third-party plugin}}
-{{Languages|Addon:<PluginName>}}
+{{Languages|<Wiki Page>}}
 
 {| class="wikitable" style="float:right; margin-left: 1em; width: 280px;"
 ! colspan="2" style="background:#e8eef5; text-align:center;" | <Plugin Display Name>
@@ -8,7 +8,7 @@
 | '''Addon ID''' || <code><plugin_id></code>
 |-
 
-| '''Type''' || <Gramplet / Report / Tool / View>
+| '''Type''' || <Plugin Type>
 |-
 
 | '''Status''' || {{Stable_branch}}
@@ -20,6 +20,6 @@
 | '''Source Code''' || {{github_url|<PluginDirectory>}}
 |}
 
-'''<Plugin Display Name>''' is a third-party [[Addons|addon]] that <one-sentence summary of the genealogical problem it solves>.
+'''<Plugin Display Name>''' is a third-party [[Addons|addon]] that <Summary>.
 
 [[File:<PluginName>-main.png|thumb|right|350px|<Plugin Display Name> main interface]]

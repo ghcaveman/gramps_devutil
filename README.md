@@ -62,7 +62,8 @@ gramps_devutil/
     ├── create_example_wiki.bash     template per-feature driver script
     ├── scripts/
     │   ├── md_to_mediawiki.py       Markdown -> MediaWiki converter
-    │   └── check_missing_images.py  audits screenshot references
+    │   ├── check_missing_images.py  audits screenshot references
+    │   └── upload_wiki.py           compares with / uploads to the Gramps wiki
     ├── templates/
     │   ├── header.mediawiki         addon infobox and intro
     │   └── footer.mediawiki         prerequisites, issues, categories
@@ -337,8 +338,11 @@ prompt builder or the templates), not just the generated README.
 - Converts `README_<feature>.md` to MediaWiki markup with
   `scripts/md_to_mediawiki.py`.
 - Wraps it with `templates/header.mediawiki` and
-  `templates/footer.mediawiki`, replacing `<PluginName>` with the feature
-  name and `<Plugin Display Name>` with the display name.
+  `templates/footer.mediawiki`. The display name comes from the driver
+  script; the addon ID, type, folder, wiki page and required Python modules
+  come from the branch's `addon_package*.toml`, and the one-sentence summary
+  from `summary` in its `[wiki]` table. A value that is missing is reported
+  and its placeholder stays in the page.
 - Writes `featuredocs/<feature>.mediawiki`.
 - Runs `scripts/check_missing_images.py` against `featuredocs/images/`,
   prints the audit and saves it to `featuredocs/<feature>_image_audit.txt`.
@@ -410,6 +414,23 @@ Screenshots go in `featuredocs/images/` in the feature repo and are named
 `<feature>-main.png`, the main window as it first opens. Reference each
 image once in the README as
 `![Caption](images/<feature>-<short-name>.png)`.
+
+### Uploading to the wiki
+
+`scripts/upload_wiki.py` uploads `<feature>.mediawiki` and its screenshots to
+the page the tool's Help button opens (`help_url` in the branch's
+`addon_package*.toml`). Run it from the feature repo's root:
+
+```bash
+python featuredocs/scripts/upload_wiki.py my_feature            # compare only
+python featuredocs/scripts/upload_wiki.py my_feature --pull     # save the live page
+python featuredocs/scripts/upload_wiki.py my_feature --upload   # asks before uploading
+```
+
+It needs a bot password from the wiki's Special:BotPasswords page; see the top
+of the script. It does not upload a page with unfilled placeholders, or over an
+edit you have not pulled. Commit `<feature>_wiki_state.json`, which records the
+last revision seen; `<feature>_live.mediawiki` is ignored.
 
 ### featuredocs/devnotes/
 

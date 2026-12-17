@@ -24,6 +24,7 @@
 /devnotes/funbase/
 /scripts/check_missing_images.py
 /scripts/md_to_mediawiki.py
+/scripts/upload_wiki.py
 /templates/footer.mediawiki
 /templates/header.mediawiki
 
@@ -33,6 +34,9 @@
 /*_prompt.txt
 /*_image_audit.txt
 /changed_files.txt
+
+# --- the live wiki page, saved by upload_wiki.py --pull ---------------------
+/*_live.mediawiki
 
 # --- Python bytecode (build_feature_docs.py imports scripts/md_to_mediawiki)
 __pycache__/
