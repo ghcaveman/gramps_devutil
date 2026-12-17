@@ -152,7 +152,9 @@ REQUIREMENTS = (
     # requests is used for HTTP communication in the FS sync code. It is a
     # pure‑Python package that depends on certifi, urllib3, etc., so we list it
     # explicitly to ensure the environment includes it.
-    Requirement("requests", "requests", "module", ("requests",), REQUIRED, pip="requests"),
+    Requirement(
+        "requests", "requests", "module", ("requests",), REQUIRED, pip="requests"
+    ),
     Requirement(
         "build", "build module", "module", ("build",), BUILD, ("python-build",)
     ),
