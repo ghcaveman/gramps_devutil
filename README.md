@@ -425,12 +425,18 @@ the page the tool's Help button opens (`help_url` in the branch's
 python featuredocs/scripts/upload_wiki.py my_feature            # compare only
 python featuredocs/scripts/upload_wiki.py my_feature --pull     # save the live page
 python featuredocs/scripts/upload_wiki.py my_feature --upload   # asks before uploading
+python featuredocs/scripts/upload_wiki.py my_feature --manual   # through your browser
 ```
 
 It needs a bot password from the wiki's Special:BotPasswords page; see the top
 of the script. It does not upload a page with unfilled placeholders, or over an
 edit you have not pulled. Commit `<feature>_wiki_state.json`, which records the
 last revision seen; `<feature>_live.mediawiki` is ignored.
+
+The wiki's bot protection can refuse scripts (HTTP 403). `--manual` works then:
+it opens the upload form for each new or changed screenshot and the edit page in
+your own browser, and copies the text to paste. Save the live page's text as
+`featuredocs/<feature>_live.mediawiki` first, so you can see what would change.
 
 ### featuredocs/devnotes/
 
