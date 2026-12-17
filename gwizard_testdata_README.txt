@@ -78,7 +78,7 @@ gwizard_filemerge code.
   Bill Turner 1900           William "Bill" Turner 1900    nickname vs given name                  NO (gap)
   Elizabeth Turner 1902      Elizabeth Harris 1902         married name primary vs maiden          NO (gap)
                              (alt name Elizabeth Turner)   name primary
-  Thomas Devault 1868        Thomas Devault Jr. 1868       must pick Jr., not Sr. (1840)           yes
+  Thomas Bergman 1868        Thomas Bergman Jr. 1868       must pick Jr., not Sr. (1840)           yes
   Zoe Mueller 1885           Zoë Müller 1885               accents and ue vs ü                     yes (weakly)
   (none)                     Hans Schmid 1802              decoy that must not match               -
 
@@ -162,8 +162,8 @@ Base:
   unreferenced file     orphan_scan_0007.png (on disk, no record)
   name mismatch         "O'Brien, Patrick - Obituary, 1931" attached to Angus
                         (different person)
-                        "Duvault, Thomas - Baptism record, 1868" attached to
-                        Thomas Devault Jr. (spelling variant)
+                        "Burgman, Thomas - Baptism record, 1868" attached to
+                        Thomas Bergman Jr. (spelling variant)
   stale import note     mary_maclean_portrait.jpg (an unsupported _CUTOUT tag)
   corrupt file          broken_scan.jpg (JPEG header followed by junk)
 

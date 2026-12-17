@@ -207,9 +207,9 @@
 1 OBJE @M17@
 1 FAMS @F4@
 0 @I14@ INDI
-1 NAME Thomas /Devault/ Sr.
+1 NAME Thomas /Bergman/ Sr.
 2 GIVN Thomas
-2 SURN Devault
+2 SURN Bergman
 2 NSFX Sr.
 1 SEX M
 1 BIRT
@@ -217,9 +217,9 @@
 2 PLAC Lancaster, Lancaster, Pennsylvania, USA
 1 FAMS @F5@
 0 @I15@ INDI
-1 NAME Thomas /Devault/ Jr.
+1 NAME Thomas /Bergman/ Jr.
 2 GIVN Thomas
-2 SURN Devault
+2 SURN Bergman
 2 NSFX Jr.
 1 SEX M
 1 BIRT
@@ -401,9 +401,9 @@
 2 FORM jpg
 2 TITL Obituary of Mary MacDonald, 1970
 0 @M18@ OBJE
-1 FILE Duvault_Thomas_baptism_1868.jpg
+1 FILE Burgman_Thomas_baptism_1868.jpg
 2 FORM jpg
-2 TITL Duvault, Thomas - Baptism record, 1868
+2 TITL Burgman, Thomas - Baptism record, 1868
 0 @M19@ OBJE
 1 FILE I00007_Schmidt_Johann-census_Johann_Schmidt_household_sheet_12B-1900.jpg
 2 FORM jpg

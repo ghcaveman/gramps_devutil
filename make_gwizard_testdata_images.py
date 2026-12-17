@@ -411,13 +411,13 @@ def main(images_dir: str) -> None:
         seed=17,
     )
     certificate(
-        os.path.join(tree, "Duvault_Thomas_baptism_1868.jpg"),
+        os.path.join(tree, "Burgman_Thomas_baptism_1868.jpg"),
         "CERTIFICATE OF BAPTISM",
         "Trinity Lutheran Church, Lancaster, Pennsylvania",
         [
-            ("Child", "Thomas Duvault"),
+            ("Child", "Thomas Burgman"),
             ("Born", "1868"),
-            ("Father", "Thomas Duvault"),
+            ("Father", "Thomas Burgman"),
             ("Register", "Baptisms 1868, p. 44"),
         ],
         seed=18,
