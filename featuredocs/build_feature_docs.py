@@ -517,12 +517,18 @@ def template_values(
     modules = registration.get("requires_mod") or registration.get("extra", {}).get(
         "requires_mod", []
     )
+    # ["5.2.0", "6.2"] -> "5.2 to 6.2"
+    releases = [
+        ".".join(str(version).split(".")[:2])
+        for version in registration.get("gramps_versions", [])
+    ]
     return {
         "<PluginName>": feature_name,
         "<Plugin Display Name>": display_name,
         "<Wiki Page>": wiki_page,
         "<plugin_id>": str(registration.get("id", "")),
         "<Plugin Type>": plugin_type.replace("_", " ").capitalize(),
+        "<Gramps Versions>": " to ".join(dict.fromkeys(releases)),
         "<PluginDirectory>": str(config.get("package", "")),
         "<Summary>": str(config.get("wiki", {}).get("summary", "")).rstrip(". "),
         "<Python Dependencies>": ", ".join(modules),

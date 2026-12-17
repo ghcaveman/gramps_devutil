@@ -46,6 +46,8 @@ Usage, from the feature repo's root:
      page, and copies what to paste. You do the saving. It cannot read the
      wiki: save the text of the live page's edit box as
      featuredocs/<feature>_live.mediawiki first, to see what would change.
+     Add --no-browser when this runs as another Windows user than your browser
+     does: it then copies each address for you to paste into your browser.
 
 The page is the one the tool's Help button opens: help_url in the repo's
 addon_package*.toml whose branch is <feature> (or give --page). The last
@@ -594,11 +596,22 @@ def copy_to_clipboard(text: str) -> bool:
     return done.returncode == 0
 
 
-def open_form(api: str, **params: str) -> None:
-    """Open one of the wiki's pages in the browser, and print its address."""
-    url = api.removesuffix("api.php") + "index.php?" + urllib.parse.urlencode(params)
+def open_form(args: argparse.Namespace, **params: str) -> None:
+    """
+    Open one of the wiki's pages in the browser, and print its address. With
+    --no-browser, wait while the user opens it: the clipboard is needed again.
+    """
+    base = args.api.removesuffix("api.php") + "index.php?"
+    url = base + urllib.parse.urlencode(params)
+    if not args.no_browser:
+        print(f"  {url}")
+        webbrowser.open(url)
+        return
+    copied = copy_to_clipboard(url)
+    hint = " (it is on the clipboard)" if copied else ""
+    print(f"  Open this address in your browser{hint}:")
     print(f"  {url}")
-    webbrowser.open(url)
+    input("  Press Enter when the page is open. ")
 
 
 def ask(question: str) -> bool:
@@ -622,13 +635,13 @@ def upload_images_by_hand(
         if not ask(f"\n{name}: upload it now?"):
             continue
         where = str(path).replace("/", "\\") if os.name == "nt" else str(path)
-        copied = copy_to_clipboard(where)
         open_form(
-            args.api,
+            args,
             title="Special:Upload",
             wpDestFile=name,
             wpUploadDescription=f"Screenshot for [[{title}]].",
         )
+        copied = copy_to_clipboard(where)
         print("  Choose this file, then press the wiki's upload button:")
         print(f"  {where}")
         if copied:
@@ -663,10 +676,10 @@ def run_by_hand(args: argparse.Namespace, title: str, state_file: Path) -> int:
     else:
         print(
             f"There is no copy of the live page, so edits by others would be lost "
-            f"unseen. Opening {title}: copy all of its text and save it as\n"
-            f"  {live_file}\nthen run this again."
+            f"unseen. On {title}'s edit page, copy all of the text and save it "
+            f"as\n  {live_file}\nthen run this again."
         )
-        open_form(args.api, title=title, action="edit")
+        open_form(args, title=title, action="edit")
         if not ask("Or is the page still empty on the wiki?"):
             return 1
 
@@ -674,11 +687,11 @@ def run_by_hand(args: argparse.Namespace, title: str, state_file: Path) -> int:
 
     if not changed or not ask(f"\n{title}: replace its text now?"):
         return 0
+    open_form(args, title=title, action="edit", summary=args.summary)
     if copy_to_clipboard(normalize(text) + "\n"):
         print("  Your page is on the clipboard.")
     else:
         print(f"  Could not use the clipboard. Copy all of {page_file} yourself.")
-    open_form(args.api, title=title, action="edit", summary=args.summary)
     print("  1. If the page has changed since you copied it, stop here.")
     print("  2. Click in the edit box, press Ctrl+A, then Ctrl+V.")
     print("  3. Press Show preview, look it over, and save.")
@@ -810,6 +823,11 @@ def main() -> int:
         "--manual",
         action="store_true",
         help="Upload through your browser, when the wiki blocks scripts",
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="With --manual: copy each address instead of opening it",
     )
     parser.add_argument(
         "--replace-images",

@@ -339,9 +339,9 @@ prompt builder or the templates), not just the generated README.
   `scripts/md_to_mediawiki.py`.
 - Wraps it with `templates/header.mediawiki` and
   `templates/footer.mediawiki`. The display name comes from the driver
-  script; the addon ID, type, folder, wiki page and required Python modules
-  come from the branch's `addon_package*.toml`, and the one-sentence summary
-  from `summary` in its `[wiki]` table. A value that is missing is reported
+  script; the addon ID, type, folder, wiki page, Gramps versions and required
+  Python modules come from the branch's `addon_package*.toml`, and the
+  one-sentence summary from `summary` in its `[wiki]` table. A value that is missing is reported
   and its placeholder stays in the page.
 - Writes `featuredocs/<feature>.mediawiki`.
 - Runs `scripts/check_missing_images.py` against `featuredocs/images/`,
@@ -437,6 +437,8 @@ The wiki's bot protection can refuse scripts (HTTP 403). `--manual` works then:
 it opens the upload form for each new or changed screenshot and the edit page in
 your own browser, and copies the text to paste. Save the live page's text as
 `featuredocs/<feature>_live.mediawiki` first, so you can see what would change.
+Add `--no-browser` when you work as a different Windows user than the one your
+browser is signed in as: it copies each address for you to paste instead.
 
 ### featuredocs/devnotes/
 

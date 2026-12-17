@@ -14,7 +14,7 @@
 | '''Status''' || {{Stable_branch}}
 |-
 
-| '''Target Version''' || Gramps 6.1
+| '''Target Version''' || Gramps <Gramps Versions>
 |-
 
 | '''Source Code''' || {{github_url|<PluginDirectory>}}

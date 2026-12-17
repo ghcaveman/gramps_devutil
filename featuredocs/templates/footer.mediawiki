@@ -1,10 +1,10 @@
 == Prerequisites ==
-* Gramps 6.1.x
+* Gramps <Gramps Versions>
 * <Python Dependencies>
 
 == Issues ==
-* Report bugs or feature requests on the [https://gramps-project.org Gramps Bug Tracker] under the '''Addons''' project.
-* Discuss this addon on the [https://discourse.group Gramps Discourse Forum].
+* Report bugs or feature requests on the [https://gramps-project.org/bugs Gramps Bug Tracker] under the '''Addons''' project.
+* Discuss this addon on the [https://gramps.discourse.group Gramps Discourse Forum].
 
 == See Also ==
 * [[6.1_Addons|List of Gramps 6.1 Addons]]
